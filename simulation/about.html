@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>About | VLA Driving Simulator</title>
+<link rel="icon" type="image/png" href="vizuara-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #06060a;
+    color: #d4d4d8;
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.7;
+  }
+  a { color: #818cf8; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ---- Nav ---- */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 40px;
+    height: 60px;
+    background: rgba(6,6,10,0.8);
+    backdrop-filter: blur(20px) saturate(1.4);
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .nav-brand img { height: 24px; }
+  .nav-brand span { font-size: 13px; font-weight: 700; color: #a5b4fc; letter-spacing: 0.3px; }
+  .nav-links { display: flex; align-items: center; gap: 6px; }
+  .nav-links a {
+    font-size: 12px; font-weight: 600; color: #52525b; text-decoration: none;
+    padding: 6px 14px; border-radius: 6px; transition: all 0.15s;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .nav-links a:hover { color: #a1a1aa; background: rgba(255,255,255,0.04); text-decoration: none; }
+  .nav-links .btn-launch {
+    background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.2);
+    color: #a5b4fc;
+  }
+  .nav-links .btn-launch:hover { background: rgba(99,102,241,0.25); }
+
+  /* ---- Hero ---- */
+  .hero {
+    position: relative;
+    padding: 160px 0 100px;
+    text-align: center;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 800px; height: 500px;
+    background: radial-gradient(ellipse, rgba(99,102,241,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 16px; border-radius: 20px;
+    background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.15);
+    font-size: 11px; font-weight: 600; color: #818cf8;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin-bottom: 24px;
+  }
+  .hero-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: #818cf8; }
+  .hero h1 {
+    font-size: 52px; font-weight: 800; letter-spacing: -1.5px;
+    color: #fafafa; margin-bottom: 20px; line-height: 1.1;
+  }
+  .hero h1 .grad {
+    background: linear-gradient(135deg, #818cf8 0%, #60a5fa 50%, #4ade80 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero p {
+    font-size: 17px; color: #71717a; max-width: 520px;
+    margin: 0 auto 36px; line-height: 1.7;
+  }
+  .hero-buttons { display: flex; gap: 12px; justify-content: center; }
+  .hero-buttons a {
+    padding: 12px 28px; border-radius: 10px; font-size: 13px;
+    font-weight: 600; text-decoration: none; transition: all 0.2s;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: #fff; box-shadow: 0 4px 20px rgba(99,102,241,0.3);
+  }
+  .btn-primary:hover { box-shadow: 0 6px 28px rgba(99,102,241,0.45); text-decoration: none; transform: translateY(-1px); }
+  .btn-secondary {
+    background: rgba(255,255,255,0.04); color: #a1a1aa;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .btn-secondary:hover { background: rgba(255,255,255,0.08); color: #d4d4d8; text-decoration: none; }
+
+  /* ---- Container ---- */
+  .container { max-width: 900px; margin: 0 auto; padding: 0 24px; position: relative; }
+
+  /* ---- Section ---- */
+  section { padding: 80px 0; }
+  .section-label {
+    display: inline-block;
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.5px; color: #818cf8; margin-bottom: 16px;
+  }
+  section h2 {
+    font-size: 32px; font-weight: 800; color: #fafafa;
+    margin-bottom: 12px; letter-spacing: -0.5px;
+  }
+  section .subtitle {
+    font-size: 16px; color: #71717a; margin-bottom: 40px;
+    max-width: 560px; line-height: 1.7;
+  }
+  section h3 {
+    font-size: 18px; font-weight: 700; color: #e4e4e7;
+    margin: 36px 0 10px;
+  }
+  section p, section li { font-size: 15px; color: #a1a1aa; }
+  section ul { padding-left: 20px; margin: 8px 0 16px; }
+  section li { margin-bottom: 4px; }
+
+  /* ---- Divider ---- */
+  .divider {
+    height: 1px; border: none;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06) 50%, transparent);
+  }
+
+  /* ---- VLA Cards ---- */
+  .vla-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px; margin-top: 40px;
+  }
+  .vla-card {
+    padding: 28px 24px; border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.05);
+    background: rgba(255,255,255,0.02);
+    transition: all 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .vla-card:hover {
+    border-color: rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
+    transform: translateY(-2px);
+  }
+  .vla-card .icon-wrap {
+    width: 44px; height: 44px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 16px;
+  }
+  .vla-card .icon-wrap svg { width: 22px; height: 22px; }
+  .vla-card h4 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .vla-card .shape-tag {
+    display: inline-block; padding: 3px 8px; border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    margin-bottom: 12px;
+  }
+  .vla-card p { font-size: 13px; color: #71717a; line-height: 1.65; }
+
+  .vla-card.vision { border-color: rgba(59,130,246,0.15); }
+  .vla-card.vision .icon-wrap { background: rgba(59,130,246,0.1); }
+  .vla-card.vision .icon-wrap svg { color: #60a5fa; }
+  .vla-card.vision h4 { color: #60a5fa; }
+  .vla-card.vision .shape-tag { background: rgba(59,130,246,0.1); color: #60a5fa; }
+  .vla-card.vision:hover { border-color: rgba(59,130,246,0.25); }
+
+  .vla-card.language { border-color: rgba(34,197,94,0.15); }
+  .vla-card.language .icon-wrap { background: rgba(34,197,94,0.1); }
+  .vla-card.language .icon-wrap svg { color: #4ade80; }
+  .vla-card.language h4 { color: #4ade80; }
+  .vla-card.language .shape-tag { background: rgba(34,197,94,0.1); color: #4ade80; }
+  .vla-card.language:hover { border-color: rgba(34,197,94,0.25); }
+
+  .vla-card.action { border-color: rgba(249,115,22,0.15); }
+  .vla-card.action .icon-wrap { background: rgba(249,115,22,0.1); }
+  .vla-card.action .icon-wrap svg { color: #fb923c; }
+  .vla-card.action h4 { color: #fb923c; }
+  .vla-card.action .shape-tag { background: rgba(249,115,22,0.1); color: #fb923c; }
+  .vla-card.action:hover { border-color: rgba(249,115,22,0.25); }
+
+  /* ---- Steps ---- */
+  .steps { display: flex; flex-direction: column; gap: 0; margin-top: 40px; position: relative; }
+  .steps::before {
+    content: ''; position: absolute; left: 23px; top: 44px; bottom: 44px;
+    width: 1px; background: linear-gradient(to bottom, rgba(99,102,241,0.3), rgba(99,102,241,0.05));
+  }
+  .step {
+    display: flex; gap: 20px; align-items: flex-start;
+    padding: 20px; border-radius: 12px;
+    transition: background 0.2s;
+  }
+  .step:hover { background: rgba(255,255,255,0.02); }
+  .step-num {
+    width: 46px; height: 46px; border-radius: 12px;
+    background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.15);
+    color: #818cf8; font-size: 16px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; position: relative; z-index: 1;
+  }
+  .step-content h4 {
+    font-size: 16px; font-weight: 700; color: #e4e4e7; margin-bottom: 6px;
+  }
+  .step-content p { font-size: 14px; color: #71717a; line-height: 1.7; }
+
+  /* ---- Code block ---- */
+  .code-block {
+    position: relative;
+    background: #0c0c10; border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px; padding: 24px 28px; margin: 20px 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    color: #a1a1aa; overflow-x: auto; line-height: 1.9;
+  }
+  .code-block::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(99,102,241,0.2), transparent);
+  }
+  .code-block .kw { color: #c084fc; }
+  .code-block .fn { color: #60a5fa; }
+  .code-block .str { color: #4ade80; }
+  .code-block .num { color: #fb923c; }
+  .code-block .comment { color: #3f3f46; font-style: italic; }
+  .code-label {
+    position: absolute; top: 10px; right: 14px;
+    font-size: 10px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1px; color: #3f3f46;
+  }
+
+  /* ---- Architecture Detail ---- */
+  .arch-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin: 32px 0;
+  }
+  .arch-card {
+    padding: 24px 20px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.05);
+    background: rgba(255,255,255,0.015);
+  }
+  .arch-card h4 {
+    font-size: 13px; font-weight: 700; margin-bottom: 12px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .arch-card .layer {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 0; font-size: 13px; color: #a1a1aa;
+  }
+  .arch-card .layer .arrow { color: #3f3f46; font-size: 11px; }
+  .arch-card .layer code {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    padding: 2px 6px; border-radius: 4px;
+    background: rgba(255,255,255,0.04); color: #d4d4d8;
+  }
+  .arch-card .layer .dim {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: #52525b; margin-left: auto;
+  }
+
+  /* Vision arch card */
+  .arch-card.vision { border-color: rgba(59,130,246,0.12); }
+  .arch-card.vision h4 { color: #60a5fa; }
+  .arch-card.vision .layer code { background: rgba(59,130,246,0.08); color: #93c5fd; }
+
+  /* Language arch card */
+  .arch-card.language { border-color: rgba(34,197,94,0.12); }
+  .arch-card.language h4 { color: #4ade80; }
+  .arch-card.language .layer code { background: rgba(34,197,94,0.08); color: #86efac; }
+
+  /* Action arch card */
+  .arch-card.action { border-color: rgba(249,115,22,0.12); }
+  .arch-card.action h4 { color: #fb923c; }
+  .arch-card.action .layer code { background: rgba(249,115,22,0.08); color: #fdba74; }
+
+  /* ---- Architecture link ---- */
+  .arch-link-card {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 28px; border-radius: 12px;
+    border: 1px solid rgba(99,102,241,0.12);
+    background: rgba(99,102,241,0.04);
+    margin-top: 32px; text-decoration: none; transition: all 0.2s;
+  }
+  .arch-link-card:hover {
+    border-color: rgba(99,102,241,0.25);
+    background: rgba(99,102,241,0.08);
+    text-decoration: none; transform: translateY(-1px);
+  }
+  .arch-link-card .text h4 {
+    font-size: 14px; font-weight: 700; color: #a5b4fc; margin-bottom: 4px;
+  }
+  .arch-link-card .text p {
+    font-size: 12px; color: #52525b;
+  }
+  .arch-link-card .arrow-icon {
+    color: #818cf8; font-size: 20px; transition: transform 0.2s;
+  }
+  .arch-link-card:hover .arrow-icon { transform: translateX(4px); }
+
+  /* ---- Stats row ---- */
+  .stat-row {
+    display: flex; gap: 16px; margin: 32px 0;
+  }
+  .stat-box {
+    flex: 1; padding: 20px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.05);
+    background: rgba(255,255,255,0.015);
+    text-align: center;
+  }
+  .stat-box .value {
+    font-size: 28px; font-weight: 800; color: #fafafa;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 4px;
+  }
+  .stat-box .label {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1px; color: #52525b;
+  }
+
+  /* ---- Footer ---- */
+  footer {
+    padding: 48px 0; text-align: center;
+    border-top: 1px solid rgba(255,255,255,0.04);
+    margin-top: 40px;
+  }
+  footer .brand { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
+  footer .brand img { height: 20px; opacity: 0.5; }
+  footer .brand span { font-size: 12px; font-weight: 600; color: #3f3f46; }
+  footer p { font-size: 11px; color: #27272a; }
+
+  /* ---- Responsive ---- */
+  @media (max-width: 768px) {
+    nav { padding: 0 16px; }
+    .hero { padding: 120px 0 60px; }
+    .hero h1 { font-size: 32px; }
+    .vla-grid, .arch-grid { grid-template-columns: 1fr; }
+    .stat-row { flex-direction: column; }
+    .hero-buttons { flex-direction: column; align-items: center; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-brand" href="/">
+    <img src="vizuara-logo.png" alt="Vizuara">
+    <span>VLA Driving Simulator</span>
+  </a>
+  <div class="nav-links">
+    <a href="architecture.html">Architecture</a>
+    <a href="train_colab.ipynb" download="VLA_Training.ipynb">Colab</a>
+    <a href="/" class="btn-launch">Launch Simulator</a>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-badge"><span class="dot"></span> Vizuara AI Labs</div>
+    <h1>Build Your Own<br><span class="grad">Vision-Language-Action</span> Model</h1>
+    <p>Drive a car in a 3D environment, collect training data, train a neural network, and watch it drive autonomously. All from your browser.</p>
+    <div class="hero-buttons">
+      <a href="/" class="btn-primary">Launch Simulator</a>
+      <a href="architecture.html" class="btn-secondary">View Architecture</a>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- What is VLA -->
+  <section>
+    <span class="section-label">The Model</span>
+    <h2>What is a Vision-Language-Action Model?</h2>
+    <p class="subtitle">A VLA model sees the world through a camera, understands a text instruction, and decides what to do. This is how autonomous driving works: the car sees the road, understands a command like "always take left," and steers accordingly.</p>
+
+    <div class="vla-grid">
+      <div class="vla-card vision">
+        <div class="icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </div>
+        <h4>Vision</h4>
+        <span class="shape-tag">[3, 64, 64]</span>
+        <p>A 64x64 RGB screenshot from the car's first-person camera, captured every frame. Converted to a tensor normalized to values between 0 and 1.</p>
+      </div>
+      <div class="vla-card language">
+        <div class="icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        <h4>Language</h4>
+        <span class="shape-tag">[32]</span>
+        <p>A text instruction describing the driving intent. Each intent is mapped to a learned 32-dimensional embedding vector via <code style="font-size:12px;background:rgba(34,197,94,0.1);padding:1px 5px;border-radius:3px;color:#86efac">nn.Embedding</code>.</p>
+      </div>
+      <div class="vla-card action">
+        <div class="icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+        </div>
+        <h4>Action</h4>
+        <span class="shape-tag">[4]</span>
+        <p>Four binary outputs: forward, backward, left, right. The model predicts a probability for each. Turns use relative comparison to prevent false triggers on straight roads.</p>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- Model stats -->
+  <section>
+    <span class="section-label">At a Glance</span>
+    <h2>SimpleVLA</h2>
+    <p class="subtitle">A minimal but complete VLA architecture, small enough to train in under a minute on a free Colab GPU and run inference entirely in the browser.</p>
+
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="value">~30K</div>
+        <div class="label">Parameters</div>
+      </div>
+      <div class="stat-box">
+        <div class="value">64x64</div>
+        <div class="label">Input Resolution</div>
+      </div>
+      <div class="stat-box">
+        <div class="value">4</div>
+        <div class="label">Action Outputs</div>
+      </div>
+      <div class="stat-box">
+        <div class="value">0</div>
+        <div class="label">Server Required</div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- How it works -->
+  <section>
+    <span class="section-label">Pipeline</span>
+    <h2>How It Works</h2>
+    <p class="subtitle">Three steps from human driving to autonomous driving.</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <h4>Collect Training Data</h4>
+          <p>In Training Mode, select a language intent (e.g., "Always take left"), click Record, and drive using arrow keys. The simulator uses action-based sampling: every turn frame is captured, while forward-only frames are sampled at 1-in-10 to keep the dataset balanced. The dataset auto-downloads when you reach the endpoint.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <h4>Train the Model</h4>
+          <p>Open the training notebook in Google Colab, upload your JSON dataset files, and run all cells. The notebook trains a SimpleVLA model using PyTorch with BCE loss. It auto-detects the number of intents from your data. Training takes under a minute on a free Colab GPU and exports a <code style="font-size:13px;background:rgba(255,255,255,0.05);padding:1px 6px;border-radius:4px;color:#d4d4d8">model.json</code> file.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <h4>Run Inference</h4>
+          <p>Switch to Inference Mode, drag and drop your <code style="font-size:13px;background:rgba(255,255,255,0.05);padding:1px 6px;border-radius:4px;color:#d4d4d8">model.json</code>, and click Autopilot. The simulator captures each frame, runs the model's forward pass in pure JavaScript, and controls the car in real time. No server needed.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- Data format -->
+  <section>
+    <span class="section-label">Data</span>
+    <h2>Training Data Format</h2>
+    <p class="subtitle">Each sample is a VLA triplet: an image, a language intent, and the corresponding driving actions.</p>
+
+    <div class="code-block">
+      <span class="code-label">JSON</span>
+      <span class="comment">// Each sample in the exported dataset</span><br>
+      {<br>
+      &nbsp;&nbsp;<span class="str">"timestamp"</span>: <span class="num">1774504019626</span>,<br>
+      &nbsp;&nbsp;<span class="str">"image"</span>: <span class="str">"data:image/png;base64,iVBORw0KGgo..."</span>,<br>
+      &nbsp;&nbsp;<span class="str">"language_id"</span>: <span class="num">0</span>,<br>
+      &nbsp;&nbsp;<span class="str">"language_text"</span>: <span class="str">"Always take left"</span>,<br>
+      &nbsp;&nbsp;<span class="str">"actions"</span>: {<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span class="str">"forward"</span>: <span class="num">1</span>,
+      <span class="str">"backward"</span>: <span class="num">0</span>,
+      <span class="str">"left"</span>: <span class="num">0</span>,
+      <span class="str">"right"</span>: <span class="num">0</span><br>
+      &nbsp;&nbsp;}<br>
+      }
+    </div>
+
+    <h3>Image Encoding</h3>
+    <p>The first-person camera view is rendered to a 64x64 WebGL render target. Raw RGBA pixels are read via <code style="font-size:13px;background:rgba(255,255,255,0.05);padding:1px 6px;border-radius:4px;color:#d4d4d8">readRenderTargetPixels()</code>, flipped vertically (WebGL convention), and exported as a base64-encoded PNG. During training, this is decoded back to a NumPy array in channel-first format [3, H, W], normalized to [0, 1].</p>
+
+    <h3>Action Encoding</h3>
+    <p>Actions are four binary values corresponding to which arrow keys are pressed at capture time. The model treats this as multi-label classification: each action is independently predicted with a sigmoid, allowing combinations like forward + left (driving while turning).</p>
+  </section>
+
+  <hr class="divider">
+
+  <!-- Model architecture -->
+  <section>
+    <span class="section-label">Architecture</span>
+    <h2>Model Architecture</h2>
+    <p class="subtitle">Three components: a CNN vision encoder, a learned language embedding, and an MLP action decoder.</p>
+
+    <div class="arch-grid">
+      <div class="arch-card vision">
+        <h4>Vision Encoder</h4>
+        <div class="layer"><code>Conv2d</code> 3 &rarr; 16, 3x3, s2 <span class="dim">[16,32,32]</span></div>
+        <div class="layer"><code>ReLU</code></div>
+        <div class="layer"><code>Conv2d</code> 16 &rarr; 32, 3x3, s2 <span class="dim">[32,16,16]</span></div>
+        <div class="layer"><code>ReLU</code></div>
+        <div class="layer"><code>Conv2d</code> 32 &rarr; 64, 3x3, s2 <span class="dim">[64,8,8]</span></div>
+        <div class="layer"><code>ReLU</code></div>
+        <div class="layer"><code>AdaptiveAvgPool2d</code> <span class="dim">[64]</span></div>
+      </div>
+      <div class="arch-card language">
+        <h4>Language Encoder</h4>
+        <div class="layer"><code>nn.Embedding(N, 32)</code></div>
+        <div class="layer" style="color:#52525b;font-size:12px">Index lookup per intent</div>
+        <div class="layer"><code>32-dim vector</code> <span class="dim">[32]</span></div>
+        <div class="layer" style="color:#52525b;font-size:12px;border-top:1px solid rgba(255,255,255,0.04);padding-top:10px;margin-top:4px">Learned end-to-end during training. Each intent gets its own vector.</div>
+      </div>
+      <div class="arch-card action">
+        <h4>Action Decoder</h4>
+        <div class="layer"><code>Concat</code> vision + lang <span class="dim">[96]</span></div>
+        <div class="layer"><code>Linear</code> 96 &rarr; 64</div>
+        <div class="layer"><code>ReLU</code></div>
+        <div class="layer"><code>Linear</code> 64 &rarr; 4</div>
+        <div class="layer"><code>Sigmoid</code> <span class="dim">[4]</span></div>
+        <div class="layer" style="color:#52525b;font-size:12px;border-top:1px solid rgba(255,255,255,0.04);padding-top:10px;margin-top:4px">Adaptive thresholding for turn decisions</div>
+      </div>
+    </div>
+
+    <p style="margin-top:20px">The 64-dim vision features and 32-dim language features are concatenated into a 96-dim vector. The action decoder projects this to 4 logits, one per action. During inference, sigmoid converts logits to probabilities. For forward/backward, a standard 0.5 threshold applies. For turns, the inference engine compares left vs. right probabilities and triggers a turn only when one clearly dominates, preventing false turns on straight roads.</p>
+
+    <a href="architecture.html" class="arch-link-card">
+      <div class="text">
+        <h4>Interactive Architecture Diagram</h4>
+        <p>View the full SVG diagram with tensor shapes at every layer</p>
+      </div>
+      <span class="arrow-icon">&rarr;</span>
+    </a>
+  </section>
+
+  <hr class="divider">
+
+  <!-- Browser inference -->
+  <section>
+    <span class="section-label">Inference</span>
+    <h2>Browser Inference Engine</h2>
+    <p class="subtitle">The trained model runs entirely in JavaScript. No ML framework, no server, no round-trips.</p>
+
+    <p>The <code style="font-size:13px;background:rgba(255,255,255,0.05);padding:1px 6px;border-radius:4px;color:#d4d4d8">model.json</code> file contains all weights as flat arrays. The inference engine implements convolution, pooling, embedding lookup, matrix multiplication, ReLU, and sigmoid from scratch using <code style="font-size:13px;background:rgba(255,255,255,0.05);padding:1px 6px;border-radius:4px;color:#d4d4d8">Float32Array</code>. Inference works offline after the page loads.</p>
+
+    <div class="code-block">
+      <span class="code-label">JavaScript</span>
+      <span class="comment">// Simplified inference pipeline (every frame)</span><br>
+      <span class="kw">const</span> pixels = <span class="fn">captureFrameTensor</span>();  <span class="comment">// [3, 64, 64] Float32Array</span><br>
+      <span class="kw">const</span> langId = <span class="num">0</span>;  <span class="comment">// "Always take left"</span><br>
+      <span class="kw">const</span> result = model.<span class="fn">predict</span>(pixels, langId);<br>
+      <span class="comment">// result.actions = { forward: true, left: false, right: false, backward: false }</span><br>
+      car.<span class="fn">setControls</span>(result.actions);
+    </div>
+
+    <p style="margin-top:16px;color:#71717a;font-size:14px">Alternatively, you can connect to a Python FastAPI server via WebSocket for GPU-accelerated inference with higher throughput.</p>
+  </section>
+
+</div>
+
+<footer>
+  <div class="brand">
+    <img src="vizuara-logo.png" alt="Vizuara">
+    <span>Vizuara AI Labs</span>
+  </div>
+  <p>VLA for Autonomous Driving Bootcamp</p>
+</footer>
+
+</body>
+</html>

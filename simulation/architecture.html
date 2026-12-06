@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SimpleVLA Architecture | Vizuara AI Labs</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #fafafa;
+    font-family: 'Inter', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    min-height: 100vh;
+  }
+  .back-link {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    font-size: 13px;
+    color: #6366f1;
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .back-link:hover { text-decoration: underline; }
+  svg { max-width: 940px; width: 100%; height: auto; }
+  .box { rx: 10; ry: 10; }
+  .vision-fill { fill: #dbeafe; stroke: #3b82f6; stroke-width: 1.5; }
+  .vision-light { fill: #eff6ff; stroke: #93c5fd; stroke-width: 1; }
+  .lang-fill { fill: #dcfce7; stroke: #22c55e; stroke-width: 1.5; }
+  .action-fill { fill: #ffedd5; stroke: #f97316; stroke-width: 1.5; }
+  .action-light { fill: #fff7ed; stroke: #fdba74; stroke-width: 1; }
+  .fusion-fill { fill: #f3e8ff; stroke: #a855f7; stroke-width: 1.5; }
+  .input-fill { fill: #f1f5f9; stroke: #cbd5e1; stroke-width: 1.5; }
+  .label { font-size: 14px; font-weight: 700; fill: #0f172a; text-anchor: middle; font-family: 'Inter', sans-serif; }
+  .sublabel { font-size: 11px; font-weight: 500; fill: #64748b; text-anchor: middle; font-family: 'Inter', sans-serif; }
+  .shape { font-size: 10px; fill: #94a3b8; text-anchor: middle; font-family: 'JetBrains Mono', monospace; }
+  .title { font-size: 22px; font-weight: 700; fill: #0f172a; text-anchor: middle; font-family: 'Inter', sans-serif; }
+  .subtitle { font-size: 12px; font-weight: 500; fill: #64748b; text-anchor: middle; font-family: 'Inter', sans-serif; }
+  .section-label { font-size: 11px; font-weight: 700; text-anchor: middle; letter-spacing: 0.5px; font-family: 'Inter', sans-serif; }
+  .arrow { fill: none; stroke-width: 1.8; }
+</style>
+</head>
+<body>
+<a href="/" class="back-link">Back to Simulator</a>
+<svg viewBox="0 0 940 680" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#3b82f6"/></marker>
+    <marker id="a-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#22c55e"/></marker>
+    <marker id="a-purple" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#a855f7"/></marker>
+    <marker id="a-orange" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#f97316"/></marker>
+  </defs>
+
+  <!-- Title -->
+  <text x="470" y="36" class="title">SimpleVLA Architecture</text>
+  <text x="470" y="56" class="subtitle">~30K parameters  |  Vision-Language-Action model for autonomous driving</text>
+
+  <!-- ===== INPUTS ===== -->
+  <rect x="30" y="110" width="150" height="56" class="box input-fill"/>
+  <text x="105" y="137" class="label">Camera Image</text>
+  <text x="105" y="153" class="sublabel">First-person 64x64 RGB</text>
+  <text x="105" y="176" class="shape">[3, 64, 64]</text>
+
+  <rect x="30" y="480" width="150" height="56" class="box input-fill"/>
+  <text x="105" y="507" class="label">Language Intent</text>
+  <text x="105" y="523" class="sublabel">"Always take left"</text>
+  <text x="105" y="546" class="shape">integer ID</text>
+
+  <!-- ===== VISION ENCODER ===== -->
+  <!-- Dashed outline -->
+  <rect x="220" y="85" width="170" height="410" rx="14" ry="14" fill="none" stroke="#3b82f6" stroke-width="1" stroke-dasharray="6,4" opacity="0.35"/>
+  <text x="305" y="508" class="section-label" style="fill:#3b82f6">Vision Encoder</text>
+
+  <!-- Conv1 -->
+  <rect x="230" y="100" width="150" height="48" class="box vision-fill"/>
+  <text x="305" y="122" class="label">Conv2d</text>
+  <text x="305" y="138" class="sublabel">3 &rarr; 16, 3x3, stride 2</text>
+  <text x="305" y="160" class="shape">[16, 32, 32]</text>
+
+  <!-- ReLU 1 -->
+  <rect x="255" y="170" width="100" height="24" class="box vision-light"/>
+  <text x="305" y="186" class="sublabel">ReLU</text>
+
+  <!-- Conv2 -->
+  <rect x="230" y="204" width="150" height="48" class="box vision-fill"/>
+  <text x="305" y="226" class="label">Conv2d</text>
+  <text x="305" y="242" class="sublabel">16 &rarr; 32, 3x3, stride 2</text>
+  <text x="305" y="264" class="shape">[32, 16, 16]</text>
+
+  <!-- ReLU 2 -->
+  <rect x="255" y="274" width="100" height="24" class="box vision-light"/>
+  <text x="305" y="290" class="sublabel">ReLU</text>
+
+  <!-- Conv3 -->
+  <rect x="230" y="308" width="150" height="48" class="box vision-fill"/>
+  <text x="305" y="330" class="label">Conv2d</text>
+  <text x="305" y="346" class="sublabel">32 &rarr; 64, 3x3, stride 2</text>
+  <text x="305" y="368" class="shape">[64, 8, 8]</text>
+
+  <!-- ReLU 3 -->
+  <rect x="255" y="378" width="100" height="24" class="box vision-light"/>
+  <text x="305" y="394" class="sublabel">ReLU</text>
+
+  <!-- Global AvgPool -->
+  <rect x="230" y="412" width="150" height="40" class="box vision-fill"/>
+  <text x="305" y="437" class="label">Global AvgPool</text>
+  <text x="305" y="464" class="shape">[64]</text>
+
+  <!-- ===== LANGUAGE ENCODER ===== -->
+  <rect x="220" y="524" width="170" height="130" rx="14" ry="14" fill="none" stroke="#22c55e" stroke-width="1" stroke-dasharray="6,4" opacity="0.35"/>
+  <text x="305" y="668" class="section-label" style="fill:#22c55e">Language Encoder</text>
+
+  <!-- Embedding lookup table -->
+  <rect x="230" y="534" width="150" height="36" class="box lang-fill"/>
+  <text x="305" y="553" class="label">Embedding Table</text>
+  <text x="305" y="567" class="sublabel">nn.Embedding(N, 32)</text>
+
+  <!-- Lookup arrow -->
+  <text x="305" y="586" class="shape">index lookup</text>
+
+  <!-- Output vector -->
+  <rect x="240" y="596" width="130" height="36" class="box" style="fill:#dcfce7;stroke:#86efac;stroke-width:1"/>
+  <text x="305" y="614" class="label" style="font-size:12px">32-dim Vector</text>
+  <text x="305" y="628" class="sublabel">learned per intent</text>
+  <text x="305" y="648" class="shape">[32]</text>
+
+  <!-- ===== FUSION ===== -->
+  <rect x="470" y="450" width="160" height="52" class="box fusion-fill"/>
+  <text x="550" y="474" class="label">Concatenate</text>
+  <text x="550" y="490" class="sublabel">vision + language</text>
+  <text x="550" y="514" class="shape">[64 + 32 = 96]</text>
+
+  <!-- ===== ACTION DECODER ===== -->
+  <rect x="700" y="350" width="170" height="240" rx="14" ry="14" fill="none" stroke="#f97316" stroke-width="1" stroke-dasharray="6,4" opacity="0.35"/>
+  <text x="785" y="604" class="section-label" style="fill:#f97316">Action Decoder</text>
+
+  <!-- FC1 -->
+  <rect x="710" y="362" width="150" height="48" class="box action-fill"/>
+  <text x="785" y="384" class="label">Linear</text>
+  <text x="785" y="400" class="sublabel">96 &rarr; 64</text>
+
+  <!-- ReLU -->
+  <rect x="735" y="420" width="100" height="24" class="box action-light"/>
+  <text x="785" y="436" class="sublabel">ReLU</text>
+
+  <!-- FC2 -->
+  <rect x="710" y="454" width="150" height="48" class="box action-fill"/>
+  <text x="785" y="476" class="label">Linear</text>
+  <text x="785" y="492" class="sublabel">64 &rarr; 4</text>
+
+  <!-- Sigmoid -->
+  <rect x="735" y="512" width="100" height="24" class="box action-light"/>
+  <text x="785" y="528" class="sublabel">Sigmoid</text>
+
+  <!-- ===== OUTPUT ===== -->
+  <rect x="710" y="556" width="150" height="30" class="box input-fill"/>
+  <text x="785" y="576" class="label" style="font-size:13px">Actions</text>
+
+  <!-- Action labels below -->
+  <rect x="706" y="596" width="52" height="22" rx="4" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.8"/>
+  <text x="732" y="611" class="sublabel" style="font-size:10px; fill:#1e40af">forward</text>
+
+  <rect x="764" y="596" width="24" height="22" rx="4" fill="#dcfce7" stroke="#86efac" stroke-width="0.8"/>
+  <text x="776" y="611" class="sublabel" style="font-size:10px; fill:#166534">left</text>
+
+  <rect x="794" y="596" width="28" height="22" rx="4" fill="#ffedd5" stroke="#fdba74" stroke-width="0.8"/>
+  <text x="808" y="611" class="sublabel" style="font-size:10px; fill:#9a3412">right</text>
+
+  <rect x="828" y="596" width="36" height="22" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+  <text x="846" y="611" class="sublabel" style="font-size:10px; fill:#475569">back</text>
+
+  <!-- ===== ARROWS ===== -->
+  <!-- Input -> Conv1 -->
+  <line x1="180" y1="138" x2="228" y2="124" class="arrow" stroke="#3b82f6" marker-end="url(#a-blue)"/>
+
+  <!-- Conv chain -->
+  <line x1="305" y1="148" x2="305" y2="168" class="arrow" stroke="#3b82f6" marker-end="url(#a-blue)"/>
+  <line x1="305" y1="194" x2="305" y2="202" class="arrow" stroke="#3b82f6" marker-end="url(#a-blue)"/>
+  <line x1="305" y1="252" x2="305" y2="272" class="arrow" stroke="#3b82f6" marker-end="url(#a-blue)"/>
+  <line x1="305" y1="298" x2="305" y2="306" class="arrow" stroke="#3b82f6" marker-end="url(#a-blue)"/>
+  <line x1="305" y1="356" x2="305" y2="376" class="arrow" stroke="#3b82f6" marker-end="url(#a-blue)"/>
+  <line x1="305" y1="402" x2="305" y2="410" class="arrow" stroke="#3b82f6" marker-end="url(#a-blue)"/>
+
+  <!-- Language input -> Embedding -->
+  <line x1="180" y1="508" x2="228" y2="560" class="arrow" stroke="#22c55e" marker-end="url(#a-green)"/>
+
+  <!-- AvgPool -> Concat -->
+  <line x1="380" y1="440" x2="468" y2="470" class="arrow" stroke="#3b82f6" marker-end="url(#a-blue)"/>
+
+  <!-- Embedding -> Concat -->
+  <line x1="380" y1="564" x2="468" y2="480" class="arrow" stroke="#22c55e" marker-end="url(#a-green)"/>
+
+  <!-- Concat -> FC1 -->
+  <line x1="630" y1="476" x2="660" y2="476" class="arrow" stroke="#a855f7" style="marker-end:none"/>
+  <line x1="660" y1="476" x2="660" y2="386" class="arrow" stroke="#a855f7" style="marker-end:none"/>
+  <line x1="660" y1="386" x2="708" y2="386" class="arrow" stroke="#a855f7" marker-end="url(#a-purple)"/>
+
+  <!-- FC chain -->
+  <line x1="785" y1="410" x2="785" y2="418" class="arrow" stroke="#f97316" marker-end="url(#a-orange)"/>
+  <line x1="785" y1="444" x2="785" y2="452" class="arrow" stroke="#f97316" marker-end="url(#a-orange)"/>
+  <line x1="785" y1="502" x2="785" y2="510" class="arrow" stroke="#f97316" marker-end="url(#a-orange)"/>
+  <line x1="785" y1="536" x2="785" y2="554" class="arrow" stroke="#f97316" marker-end="url(#a-orange)"/>
+</svg>
+</body>
+</html>

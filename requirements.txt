@@ -1,0 +1,7 @@
+streamlit
+openai
+chromadb
+numpy
+pandas
+imageio
+pytest

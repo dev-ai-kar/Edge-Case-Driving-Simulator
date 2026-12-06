@@ -1,0 +1,16 @@
+# secrets
+docs/*key*.txt
+*.key
+.env
+.streamlit/secrets.toml
+
+# generated
+__pycache__/
+.pytest_cache/
+outputs/
+
+# local index (rebuilt from the CSV on first run)
+data/
+
+# course handout, not part of the app
+Project-Overview.pdf

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SimpleVLA Simulator</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="viewport"></canvas>
+
+    <!-- Top bar: branding + modes + colab -->
+    <div id="top-bar">
+      <div id="brand">
+        <img src="vizuara-logo.png" alt="Vizuara" id="brand-logo">
+        <div id="brand-text">
+          <span id="brand-name">Vizuara AI Labs</span>
+          <span id="brand-title">SimpleVLA Simulator</span>
+        </div>
+      </div>
+      <div id="mode-tabs">
+        <button class="tab active" data-mode="training">Training</button>
+        <button class="tab" data-mode="inference">Inference</button>
+        <a class="tab-link" href="architecture.html" target="_blank">Architecture</a>
+        <a class="tab-link" href="about.html" target="_blank">About</a>
+        <a class="tab-link colab" href="train_colab.ipynb" download="VLA_Training.ipynb">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Colab Notebook
+        </a>
+        <a class="tab-link" href="https://drive.google.com/drive/folders/1Q4zLi5_3TyzDrjwHloTNLLUYVt_5t5TB?usp=sharing" target="_blank" style="background:rgba(251,191,36,0.12);border-color:rgba(251,191,36,0.25);color:#fbbf24">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          Training Data
+        </a>
+      </div>
+      <div id="camera-label">Third Person (C)</div>
+    </div>
+
+    <!-- Map + Language panel -->
+    <div id="language-panel">
+      <label for="map-select">Map</label>
+      <div id="language-row" style="margin-bottom:8px">
+        <select id="map-select">
+          <option value="city">City Grid</option>
+          <option value="track">Curved Track</option>
+          <option value="fork" selected>Fork Road</option>
+        </select>
+      </div>
+      <label for="language-select">Language Intent</label>
+      <div id="language-row">
+        <select id="language-select">
+          <option value="0">Always take left</option>
+          <option value="1">Always take right</option>
+        </select>
+        <button id="btn-voice" onclick="document.dispatchEvent(new Event('toggle-voice'))">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="23"/>
+            <line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+        </button>
+        <span id="voice-status"></span>
+      </div>
+    </div>
+
+    <!-- Training panel -->
+    <div id="training-panel">
+      <div id="stats-row">
+        <div class="stat">
+          <span class="stat-label">Speed</span>
+          <span class="stat-value" id="stat-speed">0.0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Steering</span>
+          <span class="stat-value" id="stat-steering">0.0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Samples</span>
+          <span class="stat-value" id="stat-samples">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">FPS</span>
+          <span class="stat-value" id="stat-fps">0</span>
+        </div>
+      </div>
+      <div id="button-row">
+        <button id="btn-record" class="btn btn-record">Record</button>
+        <button id="btn-stop" class="btn btn-stop" disabled>Stop</button>
+        <div id="recording-indicator" class="hidden">
+          <span class="rec-dot"></span> REC
+        </div>
+        <button id="btn-download" class="btn btn-download" disabled>Download Dataset</button>
+        <button id="btn-clear" class="btn btn-clear">Clear</button>
+      </div>
+    </div>
+
+    <!-- Inference panel (hidden by default) -->
+    <div id="inference-panel" class="hidden">
+      <div id="model-dropzone">
+        <span id="dropzone-text">Drop model.json here</span>
+        <input type="file" id="model-upload" accept=".json">
+      </div>
+      <div id="inference-controls">
+        <span style="color:#52525b;font-size:11px">or</span>
+        <input type="text" id="server-url" value="http://localhost:8000" spellcheck="false">
+        <button id="btn-connect-server" class="btn" style="background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.25);color:#4ade80">Connect</button>
+        <button id="btn-start-inference" class="btn btn-record" disabled>Autopilot</button>
+        <button id="btn-stop-inference" class="btn btn-stop" disabled>Stop</button>
+      </div>
+      <div id="inference-status">No model loaded</div>
+      <div id="inference-predictions" class="hidden">
+        <div class="stat">
+          <span class="stat-label">Predicted</span>
+          <span class="stat-value" id="pred-action">--</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Confidence</span>
+          <span class="stat-value" id="pred-confidence">--</span>
+        </div>
+      </div>
+      <div id="threshold-controls" style="margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:11px;color:#71717a">
+        <div style="display:flex;align-items:center;gap:6px">
+          <label style="width:70px">Fwd</label>
+          <input type="range" id="thresh-fwd" min="0" max="100" value="50" style="flex:1;accent-color:#4ade80">
+          <span id="thresh-fwd-val" style="width:32px;text-align:right">0.50</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <label style="width:70px">Left min</label>
+          <input type="range" id="thresh-left" min="0" max="100" value="40" style="flex:1;accent-color:#60a5fa">
+          <span id="thresh-left-val" style="width:32px;text-align:right">0.40</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <label style="width:70px">Right min</label>
+          <input type="range" id="thresh-right" min="0" max="100" value="35" style="flex:1;accent-color:#fb923c">
+          <span id="thresh-right-val" style="width:32px;text-align:right">0.35</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <label style="width:70px">Turn diff</label>
+          <input type="range" id="thresh-diff" min="0" max="50" value="10" style="flex:1;accent-color:#a78bfa">
+          <span id="thresh-diff-val" style="width:32px;text-align:right">0.10</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- First-person inset (shows what the model sees, always visible) -->
+    <div id="fpv-container">
+      <div id="fpv-label">Model View (64x64)</div>
+      <canvas id="fpv-canvas" width="64" height="64"></canvas>
+    </div>
+
+    <!-- Help overlay -->
+    <div id="help-bar">
+      <span>Arrows: Drive</span>
+      <span>Space: Brake</span>
+      <span>C: Camera</span>
+      <span>R: Record/Stop</span>
+      <span>D: Download + Clear</span>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
