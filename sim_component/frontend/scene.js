@@ -1,0 +1,142 @@
+// Draws one simulated run with three.js and plays it back in real time, capturing frames for the replay GIF.
+import * as THREE from 'three';
+import { Car } from './car.js';
+import { LANE_W, DT } from './physics.js';
+
+const W = 480, H = 270;          // render + capture size
+const CAPTURE_EVERY = 6;         // 60 Hz sim -> 10 fps replay
+
+const HAZARD_COLOR = { deer: 0x8b5a2b, dog: 0xc8a165, pedestrian: 0xffd23f, cyclist: 0x3fa7ff, car: 0x9aa0a6, debris: 0x555555 };
+
+function box(w, h, l, color) {
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, l), new THREE.MeshBasicMaterial({ color }));
+}
+
+function hazardMesh(kind, w, l) {
+  const g = new THREE.Group();
+  const c = HAZARD_COLOR[kind] ?? 0xff00ff;
+  if (kind === 'pedestrian') {
+    const body = box(0.5, 1.2, 0.35, c); body.position.y = 0.9; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf1c27d }));
+    head.position.y = 1.75; g.add(head);
+  } else if (kind === 'deer' || kind === 'dog') {
+    const hgt = kind === 'deer' ? 1.0 : 0.45;
+    const body = box(w, hgt * 0.6, l, c); body.position.y = hgt; g.add(body);
+    for (const sx of [-w / 2 + 0.1, w / 2 - 0.1]) for (const sz of [-l / 3, l / 3]) {
+      const leg = box(0.08, hgt, 0.08, c); leg.position.set(sx, hgt / 2, sz); g.add(leg);
+    }
+    const head = box(0.3, 0.3, 0.3, c); head.position.set(w / 2, hgt * 1.35, 0); head.name = 'head'; g.add(head);
+  } else if (kind === 'cyclist') {
+    const bike = box(w, 0.9, 0.15, 0x222222); bike.position.y = 0.5; g.add(bike);
+    const rider = box(0.4, 0.9, 0.4, c); rider.position.y = 1.4; g.add(rider);
+  } else {
+    const b = box(w, kind === 'car' ? 1.4 : 0.5, l, c); b.position.y = kind === 'car' ? 0.7 : 0.25; g.add(b);
+  }
+  return g;
+}
+
+export class RunView {
+  constructor(container, params, world, frames, label) {
+    this.frames = frames;
+    this.canvas = document.createElement('canvas');
+    container.appendChild(this.canvas);
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: true });
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(W, H, false);
+
+    const night = !!params.night;
+    const scene = (this.scene = new THREE.Scene());
+    scene.background = new THREE.Color(night ? 0x0b1020 : 0x9ec9e8);
+    scene.fog = new THREE.Fog(scene.background, 40, night ? 70 : 140);
+    this.camera = new THREE.PerspectiveCamera(55, W / H, 0.5, 300);
+
+    // ground + road
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400),
+      new THREE.MeshBasicMaterial({ color: night ? 0x14241a : 0x4c7a3d }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; scene.add(ground);
+    const roadColor = { dry: 0x3a3a3a, wet: 0x262b33, icy: 0xb9c7d6 }[params.surface] ?? 0x3a3a3a;
+    const roadW = world.leftEdge - world.rightEdge;
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(roadW, 260), new THREE.MeshBasicMaterial({ color: roadColor }));
+    road.rotation.x = -Math.PI / 2; road.position.set((world.leftEdge + world.rightEdge) / 2, 0, 100); scene.add(road);
+
+    // lane lines (dashed between lanes, solid edges, raised curb where a side is "curb")
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (const x of [LANE_W / 2, -LANE_W / 2]) {
+      if (x > 0 && params.left_lane === 'curb') continue;
+      if (x < 0 && params.right_lane === 'curb') continue;
+      for (let z = -20; z < 230; z += 6) {
+        const d = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 3), lineMat);
+        d.rotation.x = -Math.PI / 2; d.position.set(x, 0.01, z); scene.add(d);
+      }
+    }
+    for (const [x, side] of [[world.leftEdge, params.left_lane], [world.rightEdge, params.right_lane]]) {
+      const edge = side === 'curb' ? box(0.4, 0.3, 260, 0xd0d0d0) : new THREE.Mesh(new THREE.PlaneGeometry(0.2, 260), lineMat);
+      if (side !== 'curb') edge.rotation.x = -Math.PI / 2;
+      edge.position.set(x + (x > 0 ? 0.2 : -0.2), side === 'curb' ? 0.15 : 0.01, 100); scene.add(edge);
+    }
+
+    // actors: ego uses car.js mesh; side-lane cars too (blue oncoming, grey parked)
+    this.ego = new Car(scene, { input: false });
+    this.hazard = hazardMesh(world.hazard.kind, world.hazard.w, world.hazard.l);
+    if (world.hazard.vx < 0) this.hazard.rotation.y = Math.PI;   // face direction of travel
+    scene.add(this.hazard);
+    this.others = world.others.map((o) => {
+      const car = new Car(scene, o.kind === 'oncoming car' ? { input: false, color: 0x2f6fd6, roof: 0x1f4fa6 } : { input: false, color: 0x8a8a8a, roof: 0x6a6a6a });
+      car.group.rotation.y = o.h;
+      return car;
+    });
+    if (night) {   // headlight beam
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(4, 22),
+        new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.18 }));
+      beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 13); this.ego.group.add(beam);
+    }
+    this.flash = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.0, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    this.flash.rotation.x = -Math.PI / 2; this.flash.visible = false; scene.add(this.flash);
+
+    this.badge = document.createElement('div');
+    this.badge.className = 'badge';
+    this.badge.textContent = label;
+    container.appendChild(this.badge);
+  }
+
+  draw(i) {
+    const f = this.frames[Math.min(i, this.frames.length - 1)];
+    this.ego.group.position.set(f.ego.x, 0, f.ego.z);
+    this.ego.group.rotation.y = f.ego.h;
+    this.hazard.position.set(f.hazard.x, 0, f.hazard.z);
+    f.others.forEach((o, k) => this.others[k].group.position.set(o.x, 0, o.z));
+    if (f.crashed && !this.flash.visible) {
+      this.flash.visible = true;
+      this.flash.position.set(f.ego.x, 0.05, f.ego.z + 1.5);
+    }
+    this.camera.position.set(f.ego.x * 0.6, 11, f.ego.z - 13);
+    this.camera.lookAt(f.ego.x * 0.6, 0, f.ego.z + 14);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  capture() {
+    return this.canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+  }
+}
+
+// Play several runs side by side in real time. Resolves with captured JPEG frames per run.
+export function playAll(views) {
+  return new Promise((resolve) => {
+    const n = Math.max(...views.map((v) => v.frames.length));
+    const captured = views.map(() => []);
+    let i = 0, start = null;
+    const tick = (now) => {
+      start ??= now;
+      const target = Math.min(n - 1, Math.floor((now - start) / 1000 / DT));
+      while (i <= target) {           // draw every sim step we owe, capture every 6th
+        if (i % CAPTURE_EVERY === 0 || i === n - 1) views.forEach((v, k) => { v.draw(i); captured[k].push(v.capture()); });
+        i++;
+      }
+      views.forEach((v) => v.draw(target));
+      if (i >= n) resolve(captured);
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}

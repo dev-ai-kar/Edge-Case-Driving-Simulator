@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { margin: 0; font-family: sans-serif; background: transparent; }
+    .run { position: relative; margin-bottom: 8px; }
+    .run canvas { width: 100%; height: auto; display: block; border-radius: 6px; }
+    .badge { position: absolute; top: 6px; left: 8px; padding: 2px 8px; border-radius: 4px;
+             background: rgba(0,0,0,.6); color: #fff; font-size: 13px; }
+    .result { position: absolute; top: 6px; right: 8px; padding: 2px 8px; border-radius: 4px; font-size: 13px;
+              color: #fff; font-weight: bold; }
+    .crash { background: #c62828; } .safe { background: #2e7d32; }
+    #msg { color: #888; font-size: 13px; padding: 4px; }
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="runs"></div>
+  <div id="msg">Waiting for a scenario…</div>
+  <script type="module">
+    import { simulate } from './physics.js';
+    import { RunView, playAll } from './scene.js';
+
+    // Minimal Streamlit component protocol (no npm build needed)
+    const send = (type, data = {}) => window.parent.postMessage({ isStreamlitMessage: true, type, ...data }, '*');
+    const setHeight = () => send('streamlit:setFrameHeight', { height: document.body.scrollHeight + 10 });
+
+    let lastKey = null;
+
+    async function play(args) {
+      const { params, runs, play_id } = args;
+      const root = document.getElementById('runs');
+      root.innerHTML = '';
+      document.getElementById('msg').textContent = 'Simulating…';
+
+      const sims = runs.map((r) => ({ ...r, ...simulate(params, r.action) }));
+      const views = sims.map((s) => {
+        const div = document.createElement('div'); div.className = 'run'; root.appendChild(div);
+        return new RunView(div, params, s.world, s.frames, `${s.label}: ${s.action}`);
+      });
+      setHeight();
+      const captured = await playAll(views);
+
+      sims.forEach((s, k) => {
+        const tag = document.createElement('div');
+        tag.className = 'result ' + (s.outcome.crashed ? 'crash' : 'safe');
+        tag.textContent = s.outcome.crashed ? `CRASH: ${s.outcome.hit} @ ${s.outcome.impact_speed_mph} mph` : 'NO CRASH';
+        root.children[k].appendChild(tag);
+      });
+      document.getElementById('msg').textContent = '';
+      setHeight();
+      send('streamlit:setComponentValue', {
+        dataType: 'json',
+        value: { play_id, runs: sims.map((s, k) => ({ label: s.label, action: s.action, outcome: s.outcome, frames: captured[k] })) },
+      });
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data?.type !== 'streamlit:render') return;
+      const args = e.data.args || {};
+      if (!args.params || !args.runs) { setHeight(); return; }
+      const key = JSON.stringify([args.play_id, args.params, args.runs]);
+      if (key === lastKey) return;              // Streamlit re-renders on every rerun; play each scenario once
+      lastKey = key;
+      play(args);
+    });
+
+    // Standalone test page: open index.html?demo=1 from a local http server
+    if (new URLSearchParams(location.search).has('demo')) {
+      play({ play_id: 'demo', params: { obstacle: 'deer', obstacle_motion: 'moving_left', distance_m: 35, ego_speed_mph: 40,
+             surface: 'wet', night: true, left_lane: 'clear', right_lane: 'parked_car' },
+             runs: [{ label: 'Baseline', action: 'swerve_left' }, { label: 'Crash-informed', action: 'brake' }] });
+    } else {
+      send('streamlit:componentReady', { apiVersion: 1 });
+      setHeight();
+    }
+  </script>
+</body>
+</html>
