@@ -20,7 +20,7 @@ safer/more ethical actions in edge-case driving scenarios than Claude alone?
 ## Constraints
 - Python for everything except the simulator (JavaScript, reusing the three.js code
   from dev-ai-kar/vla-driving-simulation in `simulation/`).
-- Minimal dependencies: streamlit, openai (embeddings), chromadb, pandas, numpy, imageio.
+- Minimal dependencies: streamlit, openai (embeddings), chromadb, pandas, numpy, pillow (GIFs).
 - Claude is called through headless Claude Code (`claude -p --json-schema`), not the API SDK.
 - Data: NHTSA SGO-2021-01 ADS incident CSV only (1,792 rows). No CA DMV file present.
 - Needs a logged-in Claude Code CLI and an OpenAI key (`OPENAI_API_KEY` or `docs/Openai_HCAI_key.txt`, git-ignored).
@@ -64,9 +64,10 @@ safer/more ethical actions in edge-case driving scenarios than Claude alone?
 6. **Replay + results** (`results.py`): frames -> GIF in `outputs/replays/`; append a row to
    `outputs/results.csv` (scenario, arm, action, justification, crashed, 3 scores, gif path).
 7. **Memory** (`memory.py`): short-term = `st.session_state` conversation so follow-ups like
-   "same but on ice" work (passed to the parser). Long-term = `outputs/memory.jsonl` of past
-   runs; past runs similar to the new scenario are shown to the RAG arm only (baseline stays
-   memory-free so the comparison stays clean).
+   "same but on ice" work (passed to the parser). Long-term = ChromaDB collection `run_memory`
+   (one entry per finished run, embedded with the same OpenAI model); past runs with cosine
+   similarity >= 0.65 are shown to the crash-informed run only (baseline stays memory-free so the
+   comparison stays clean). `outputs/results.csv` is the human-readable log.
 
 ## Files
 ```

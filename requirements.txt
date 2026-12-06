@@ -3,5 +3,5 @@ openai
 chromadb
 numpy
 pandas
-imageio
+pillow
 pytest
