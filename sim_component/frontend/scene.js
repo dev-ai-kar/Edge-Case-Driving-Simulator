@@ -1,7 +1,7 @@
 // Draws one simulated run with three.js and plays it back in real time, capturing frames for the replay GIF.
 import * as THREE from 'three';
 import { Car } from './car.js';
-import { LANE_W, DT } from './physics.js';
+import { LANE_W, DT, EGO } from './physics.js';
 
 const W = 480, H = 270;          // render + capture size
 const CAPTURE_EVERY = 6;         // 60 Hz sim -> 10 fps replay
@@ -36,11 +36,18 @@ function hazardMesh(kind, w, l) {
 }
 
 export class RunView {
-  constructor(container, params, world, frames, label) {
+  constructor(container, params, world, frames, label, action) {
     this.frames = frames;
+    this.action = action;
+    this.hz = { kind: world.hazard.kind, l: world.hazard.l };
+    this.vmax = Math.max(...frames.map((f) => f.ego.v), 1);
+    // three.js renders off-screen; the visible 2D canvas = 3D frame + HUD (so the HUD is in the GIF too)
+    this.glCanvas = document.createElement('canvas');
     this.canvas = document.createElement('canvas');
+    this.canvas.width = W; this.canvas.height = H;
+    this.ctx = this.canvas.getContext('2d');
     container.appendChild(this.canvas);
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.glCanvas, antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(W, H, false);
 
@@ -113,6 +120,61 @@ export class RunView {
     this.camera.position.set(f.ego.x * 0.6, 11, f.ego.z - 13);
     this.camera.lookAt(f.ego.x * 0.6, 0, f.ego.z + 14);
     this.renderer.render(this.scene, this.camera);
+    this.ctx.drawImage(this.glCanvas, 0, 0);
+    this.hud(i);
+  }
+
+  // Running metrics: speed (+ sparkline), control state, gap to hazard, hazard side offset, time
+  hud(i) {
+    const f = this.frames[Math.min(i, this.frames.length - 1)];
+    const prev = this.frames[Math.max(0, Math.min(i, this.frames.length - 1) - 1)];
+    const ctx = this.ctx, x0 = 8, y0 = H - 92, w = 178, h = 84;
+    ctx.fillStyle = 'rgba(0,0,0,0.62)';
+    ctx.fillRect(x0, y0, w, h);
+
+    const mph = f.ego.v / 0.44704;
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(`${mph.toFixed(0)}`, x0 + 8, y0 + 26);
+    const numW = ctx.measureText(`${mph.toFixed(0)}`).width;
+    ctx.font = '11px sans-serif';
+    ctx.fillText('mph', x0 + 8 + numW + 4, y0 + 26);
+
+    // control state
+    let ctl = 'HOLD SPEED', col = '#9ad';
+    if (f.crashed) { ctl = 'CRASHED'; col = '#ff5a5a'; }
+    else if ((this.action === 'brake' || this.action === 'slow_down') && f.ego.v > 0.05) {
+      ctl = this.action === 'brake' ? 'BRAKE 100%' : 'BRAKE 40%'; col = '#ff9f43';
+    } else if (this.action.startsWith('swerve') && Math.abs(f.ego.h - prev.ego.h) > 1e-5) {
+      ctl = f.ego.h - prev.ego.h > 0 ? 'STEER LEFT' : 'STEER RIGHT'; col = '#ffd23f';
+    } else if (this.action.startsWith('swerve')) { ctl = 'LANE KEEP'; }
+    else if (f.ego.v <= 0.05) { ctl = 'STOPPED'; col = '#6ee07a'; }
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillStyle = col;
+    ctx.fillText(ctl, x0 + 80, y0 + 18);
+
+    // gap to hazard along the road, and how far it is to the side of the car
+    const gap = f.hazard.z - this.hz.l / 2 - (f.ego.z + EGO.l / 2);
+    const side = f.hazard.x - f.ego.x;
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#ddd';
+    const gapTxt = gap > -(this.hz.l + EGO.l) ? `${Math.max(0, gap).toFixed(1)} m ahead` : 'passed';
+    ctx.fillText(`${this.hz.kind}: ${gapTxt}`, x0 + 80, y0 + 33);
+    ctx.fillText(Math.abs(side) < 0.05 ? 'centred on car' : `${Math.abs(side).toFixed(1)} m ${side > 0 ? 'left' : 'right'}`,
+      x0 + 80, y0 + 47);
+    ctx.fillText(`t = ${f.t.toFixed(1)} s`, x0 + 8, y0 + 47);
+
+    // speed sparkline
+    const gx = x0 + 8, gy = y0 + 78, gw = w - 16, gh = 22, n = this.frames.length - 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.strokeRect(gx, gy - gh, gw, gh);
+    ctx.beginPath();
+    ctx.strokeStyle = '#4fc3f7';
+    for (let k = 0; k <= Math.min(i, n); k += 2) {
+      const px = gx + (k / Math.max(n, 1)) * gw, py = gy - (this.frames[k].ego.v / this.vmax) * (gh - 2);
+      k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
   }
 
   capture() {

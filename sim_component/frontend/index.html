@@ -39,7 +39,7 @@
       const sims = runs.map((r) => ({ ...r, ...simulate(params, r.action) }));
       const views = sims.map((s) => {
         const div = document.createElement('div'); div.className = 'run'; root.appendChild(div);
-        return new RunView(div, params, s.world, s.frames, `${s.label}: ${s.action}`);
+        return new RunView(div, params, s.world, s.frames, `${s.label}: ${s.action}`, s.action);
       });
       setHeight();
       const captured = await playAll(views);
