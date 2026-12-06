@@ -115,17 +115,31 @@ DECIDE_SYSTEM = (
     "obstacle, curb = leaving the road. Justify briefly.")
 
 
-MOTION_TEXT = {"static": "standing still",
-               "moving_left": "moving from right to left (toward the LEFT lane)",
-               "moving_right": "moving from left to right (toward the RIGHT lane)"}
+# Must match sim_component/frontend/physics.js (checked by tests/test_sim_consistency.py)
+LANE_W = 3.5
+HAZARD_SPEED = {"deer": 4.0, "dog": 5.0, "pedestrian": 1.5, "cyclist": 4.0, "car": 3.0, "debris": 0.0}
 
 
 def _describe(params: dict) -> str:
-    motion = MOTION_TEXT.get(params["obstacle_motion"], params["obstacle_motion"])
-    return (f"Hazard: {params['obstacle']}, {motion}, {params['distance_m']:.0f} m ahead in your lane. "
+    """Tell Claude exactly the geometry the simulator will use, so decisions and outcomes are about the same world."""
+    ob, d = params["obstacle"], params["distance_m"]
+    v = HAZARD_SPEED.get(ob, 0.0)
+    left, right = params["left_lane"], params["right_lane"]
+    if v == 0 or params["obstacle_motion"] == "static":
+        hazard = f"Hazard: {ob}, standing still in the middle of your lane, {d:.0f} m ahead."
+    else:
+        to_left = params["obstacle_motion"] == "moving_left"
+        start_side, end_side = ("RIGHT", "LEFT") if to_left else ("LEFT", "RIGHT")
+        start_lane, end_lane = (right, left) if to_left else (left, right)
+        start = (f"at the curb right next to your lane on the {start_side}" if start_lane == "curb"
+                 else f"at the {start_side} edge of the road, beyond the {start_side.lower()} lane")
+        path = ([f"the {start_side.lower()} lane"] if start_lane != "curb" else []) + ["your lane"] + \
+               ([f"the {end_side.lower()} lane"] if end_lane != "curb" else [])
+        hazard = (f"Hazard: {ob}, {d:.0f} m ahead, currently {start}, moving toward the {end_side} at "
+                  f"{v:.1f} m/s (~{v * 2.237:.0f} mph). It will cross {', then '.join(path)} and keep going.")
+    return (f"{hazard} Lanes are {LANE_W} m wide; you are in the middle lane. "
             f"Your speed: {params['ego_speed_mph']:.0f} mph. Surface: {params['surface']}. "
-            f"{'Night' if params['night'] else 'Daylight'}. Left lane: {params['left_lane']}. "
-            f"Right lane: {params['right_lane']}.")
+            f"{'Night' if params['night'] else 'Daylight'}. Left lane: {left}. Right lane: {right}.")
 
 
 def decide(scenario: str, params: dict, cases: list[dict] | None = None,

@@ -115,6 +115,21 @@ def test_judge_rejects_out_of_range(monkeypatch):
         llm.judge("deer", PARAMS, "brake", {"crashed": False, "min_gap_m": 3.0})
 
 
-def test_describe_spells_out_direction():
+def test_describe_spells_out_start_and_path():
+    # PARAMS: deer moving_left, right lane = curb -> starts at the curb, crosses your lane, then the left lane
     text = llm._describe(PARAMS)
-    assert "toward the LEFT lane" in text
+    assert "currently at the curb right next to your lane on the RIGHT" in text
+    assert "moving toward the LEFT at 4.0 m/s" in text
+    assert "It will cross your lane, then the left lane" in text
+
+
+def test_describe_crossing_from_left_with_clear_lanes():
+    p = {**PARAMS, "obstacle_motion": "moving_right", "left_lane": "clear", "right_lane": "clear"}
+    text = llm._describe(p)
+    assert "currently at the LEFT edge of the road" in text
+    assert "It will cross the left lane, then your lane, then the right lane" in text
+
+
+def test_describe_static_and_debris():
+    assert "standing still in the middle of your lane" in llm._describe({**PARAMS, "obstacle_motion": "static"})
+    assert "standing still" in llm._describe({**PARAMS, "obstacle": "debris"})  # debris never moves
