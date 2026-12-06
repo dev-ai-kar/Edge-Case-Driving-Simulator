@@ -133,3 +133,14 @@ def test_describe_crossing_from_left_with_clear_lanes():
 def test_describe_static_and_debris():
     assert "standing still in the middle of your lane" in llm._describe({**PARAMS, "obstacle_motion": "static"})
     assert "standing still" in llm._describe({**PARAMS, "obstacle": "debris"})  # debris never moves
+
+
+def test_parse_schema_has_road_choice():
+    assert llm.PARAMS_SCHEMA["properties"]["road"]["enum"] == ["straight", "city", "curvy"]
+    assert "road" in llm.PARAMS_SCHEMA["required"]
+
+
+def test_describe_mentions_road_and_defaults_to_straight():
+    assert llm._describe({**PARAMS, "road": "city"}).startswith("City street")
+    assert "behave as on a straight road" in llm._describe({**PARAMS, "road": "curvy"})
+    assert llm._describe(PARAMS).startswith("Straight road")  # old params without "road"

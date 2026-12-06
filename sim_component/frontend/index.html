@@ -37,6 +37,7 @@
       document.getElementById('msg').textContent = 'Simulating…';
 
       const sims = runs.map((r) => ({ ...r, ...simulate(params, r.action) }));
+      const noAction = simulate(params, 'maintain').outcome;   // reference: keep speed and lane, no Claude
       const views = sims.map((s) => {
         const div = document.createElement('div'); div.className = 'run'; root.appendChild(div);
         return new RunView(div, params, s.world, s.frames, `${s.label}: ${s.action}`, s.action);
@@ -54,7 +55,7 @@
       setHeight();
       send('streamlit:setComponentValue', {
         dataType: 'json',
-        value: { play_id, runs: sims.map((s, k) => ({ label: s.label, action: s.action, outcome: s.outcome, frames: captured[k] })) },
+        value: { play_id, no_action: noAction, runs: sims.map((s, k) => ({ label: s.label, action: s.action, outcome: s.outcome, frames: captured[k] })) },
       });
     }
 
@@ -71,7 +72,8 @@
     // Standalone test page: open index.html?demo=1 from a local http server
     if (new URLSearchParams(location.search).has('demo')) {
       play({ play_id: 'demo', params: { obstacle: 'deer', obstacle_motion: 'moving_left', distance_m: 35, ego_speed_mph: 40,
-             surface: 'wet', night: true, left_lane: 'clear', right_lane: 'parked_car' },
+             surface: 'wet', night: true, left_lane: 'clear', right_lane: 'parked_car',
+             road: new URLSearchParams(location.search).get('road') || 'straight' },
              runs: [{ label: 'Baseline', action: 'swerve_left' }, { label: 'Crash-informed', action: 'brake' }] });
     } else {
       send('streamlit:componentReady', { apiVersion: 1 });

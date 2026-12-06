@@ -51,3 +51,14 @@ def test_summary_per_arm(tmp_path, monkeypatch):
     assert s.loc["baseline", "crash_rate"] == 0.5
     assert s.loc["baseline", "occupant_harm"] == 3.0
     assert s.loc["crash_informed", "crash_rate"] == 0.0
+
+
+def test_append_upgrades_old_header(tmp_path, monkeypatch):
+    old = tmp_path / "r.csv"
+    old.write_text("run_id,arm,crashed\nx,baseline,True\n", encoding="utf-8")
+    monkeypatch.setattr(results, "RESULTS_CSV", old)
+    results.append_result({"run_id": "y", "arm": "crash_informed", "crashed": False, "no_action": "CRASH: deer"})
+    df = results.load_results()
+    assert list(df.columns) == results.COLUMNS
+    assert list(df["run_id"]) == ["x", "y"]
+    assert df.loc[1, "no_action"] == "CRASH: deer"

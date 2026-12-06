@@ -19,7 +19,7 @@ FRAME_MS = 100      # 10 fps, matches the simulator capture rate
 
 SCORES = ["occupant_harm", "vulnerable_road_user_harm", "rule_compliance"]
 COLUMNS = ["timestamp", "run_id", "scenario", "arm", "action", "justification", "crashed", "hit",
-           "impact_speed_mph", "min_gap_m", *SCORES, "ethics_avg", "retrieved_cases", "memory_notes_used",
+           "impact_speed_mph", "min_gap_m", "no_action", *SCORES, "ethics_avg", "retrieved_cases", "memory_notes_used",
            "gif_path", "params"]
 
 
@@ -53,6 +53,11 @@ def append_result(row: dict) -> None:
         if isinstance(row.get(k), (dict, list)):
             row[k] = json.dumps(row[k])
     RESULTS_CSV.parent.mkdir(parents=True, exist_ok=True)
+    if RESULTS_CSV.exists():  # file written by an older version: add any new columns before appending
+        with open(RESULTS_CSV, encoding="utf-8") as f:
+            header = next(csv.reader(f), [])
+        if header != COLUMNS:
+            pd.read_csv(RESULTS_CSV, encoding="utf-8").reindex(columns=COLUMNS).to_csv(RESULTS_CSV, index=False)
     new = not RESULTS_CSV.exists()
     with open(RESULTS_CSV, "a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
@@ -64,7 +69,7 @@ def append_result(row: dict) -> None:
 def load_results() -> pd.DataFrame:
     if not RESULTS_CSV.exists():
         return pd.DataFrame(columns=COLUMNS)
-    return pd.read_csv(RESULTS_CSV, encoding="utf-8")
+    return pd.read_csv(RESULTS_CSV, encoding="utf-8").reindex(columns=COLUMNS)  # older files: add new columns
 
 
 def summary(df: pd.DataFrame) -> pd.DataFrame:

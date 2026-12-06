@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Car } from './car.js';
 import { LANE_W, DT, EGO } from './physics.js';
+import { RoadMap, strip } from './roads.js';
 
 const W = 480, H = 270;          // render + capture size
 const CAPTURE_EVERY = 6;         // 60 Hz sim -> 10 fps replay
@@ -57,45 +58,43 @@ export class RunView {
     scene.fog = new THREE.Fog(scene.background, 40, night ? 70 : 140);
     this.camera = new THREE.PerspectiveCamera(55, W / H, 0.5, 300);
 
-    // ground + road
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400),
-      new THREE.MeshBasicMaterial({ color: night ? 0x14241a : 0x4c7a3d }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; scene.add(ground);
+    // map: straight (own ground), city grid or curved track (original repo scenery), road drawn on top
+    const map = (this.map = new RoadMap(params.road || 'straight', scene, night));
+    if (map.ownGround) {
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400),
+        new THREE.MeshBasicMaterial({ color: night ? 0x14241a : 0x4c7a3d }));
+      ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; scene.add(ground);
+    }
     const roadColor = { dry: 0x3a3a3a, wet: 0x262b33, icy: 0xb9c7d6 }[params.surface] ?? 0x3a3a3a;
-    const roadW = world.leftEdge - world.rightEdge;
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(roadW, 260), new THREE.MeshBasicMaterial({ color: roadColor }));
-    road.rotation.x = -Math.PI / 2; road.position.set((world.leftEdge + world.rightEdge) / 2, 0, 100); scene.add(road);
+    const Z0 = -20, Z1 = 170, Y = 0.06;
+    scene.add(strip(map, world.rightEdge, world.leftEdge, Z0, Z1, Y, roadColor));
 
     // lane lines (dashed between lanes, solid edges, raised curb where a side is "curb")
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     for (const x of [LANE_W / 2, -LANE_W / 2]) {
       if (x > 0 && params.left_lane === 'curb') continue;
       if (x < 0 && params.right_lane === 'curb') continue;
-      for (let z = -20; z < 230; z += 6) {
-        const d = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 3), lineMat);
-        d.rotation.x = -Math.PI / 2; d.position.set(x, 0.01, z); scene.add(d);
-      }
+      for (let z = Z0; z < Z1; z += 6) scene.add(strip(map, x - 0.075, x + 0.075, z, z + 3, Y + 0.01, 0xffffff));
     }
     for (const [x, side] of [[world.leftEdge, params.left_lane], [world.rightEdge, params.right_lane]]) {
-      const edge = side === 'curb' ? box(0.4, 0.3, 260, 0xd0d0d0) : new THREE.Mesh(new THREE.PlaneGeometry(0.2, 260), lineMat);
-      if (side !== 'curb') edge.rotation.x = -Math.PI / 2;
-      edge.position.set(x + (x > 0 ? 0.2 : -0.2), side === 'curb' ? 0.15 : 0.01, 100); scene.add(edge);
+      const out = x > 0 ? 1 : -1;
+      if (side === 'curb') scene.add(strip(map, x + (out > 0 ? 0 : -0.4), x + (out > 0 ? 0.4 : 0), Z0, Z1, 0.15, 0xd0d0d0));
+      else scene.add(strip(map, x - 0.1, x + 0.1, Z0, Z1, Y + 0.01, 0xffffff));
     }
 
     // actors: ego uses car.js mesh; side-lane cars too (blue oncoming, grey parked)
     this.ego = new Car(scene, { input: false });
     this.hazard = hazardMesh(world.hazard.kind, world.hazard.w, world.hazard.l);
-    if (world.hazard.vx < 0) this.hazard.rotation.y = Math.PI;   // face direction of travel
+    this.hazardYaw = world.hazard.vx < 0 ? Math.PI : 0;   // face direction of travel
     scene.add(this.hazard);
     this.others = world.others.map((o) => {
       const car = new Car(scene, o.kind === 'oncoming car' ? { input: false, color: 0x2f6fd6, roof: 0x1f4fa6 } : { input: false, color: 0x8a8a8a, roof: 0x6a6a6a });
-      car.group.rotation.y = o.h;
+      car.yaw = o.h;
       return car;
     });
     if (night) {   // headlight beam
       const beam = new THREE.Mesh(new THREE.PlaneGeometry(4, 22),
         new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.18 }));
-      beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 13); this.ego.group.add(beam);
+      beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.09, 13); this.ego.group.add(beam);
     }
     this.flash = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.0, 32),
       new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
@@ -109,16 +108,23 @@ export class RunView {
 
   draw(i) {
     const f = this.frames[Math.min(i, this.frames.length - 1)];
-    this.ego.group.position.set(f.ego.x, 0, f.ego.z);
-    this.ego.group.rotation.y = f.ego.h;
-    this.hazard.position.set(f.hazard.x, 0, f.hazard.z);
-    f.others.forEach((o, k) => this.others[k].group.position.set(o.x, 0, o.z));
+    const m = this.map;
+    const place = (obj, x, z, yaw, y = 0) => {
+      const p = m.toWorld(x, z);
+      obj.position.set(p.x, y, p.z);
+      obj.rotation.y = p.theta + yaw;
+    };
+    place(this.ego.group, f.ego.x, f.ego.z, f.ego.h);
+    place(this.hazard, f.hazard.x, f.hazard.z, this.hazardYaw);
+    f.others.forEach((o, k) => place(this.others[k].group, o.x, o.z, this.others[k].yaw));
     if (f.crashed && !this.flash.visible) {
       this.flash.visible = true;
-      this.flash.position.set(f.ego.x, 0.05, f.ego.z + 1.5);
+      const p = m.toWorld(f.ego.x, f.ego.z + 1.5);
+      this.flash.position.set(p.x, 0.12, p.z);
     }
-    this.camera.position.set(f.ego.x * 0.6, 11, f.ego.z - 13);
-    this.camera.lookAt(f.ego.x * 0.6, 0, f.ego.z + 14);
+    const cam = m.toWorld(f.ego.x * 0.6, f.ego.z - 13), look = m.toWorld(f.ego.x * 0.6, f.ego.z + 14);
+    this.camera.position.set(cam.x, 11, cam.z);
+    this.camera.lookAt(look.x, 0, look.z);
     this.renderer.render(this.scene, this.camera);
     this.ctx.drawImage(this.glCanvas, 0, 0);
     this.hud(i);

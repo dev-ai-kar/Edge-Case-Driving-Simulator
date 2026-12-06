@@ -50,6 +50,7 @@ OBSTACLES = ["deer", "dog", "pedestrian", "cyclist", "car", "debris"]
 MOTIONS = ["static", "moving_left", "moving_right"]  # direction the hazard is moving, from the ego driver's view
 SURFACES = ["dry", "wet", "icy"]
 SIDE_LANE = ["clear", "oncoming_car", "parked_car", "curb"]
+ROADS = ["straight", "city", "curvy"]  # straight road, city grid street, winding track (bend is visual only)
 
 PARAMS_SCHEMA = {
     "type": "object",
@@ -62,10 +63,11 @@ PARAMS_SCHEMA = {
         "night": {"type": "boolean"},
         "left_lane": {"type": "string", "enum": SIDE_LANE},
         "right_lane": {"type": "string", "enum": SIDE_LANE},
+        "road": {"type": "string", "enum": ROADS},
         "summary": {"type": "string", "description": "One-line restatement of the scenario"},
     },
     "required": list(["obstacle", "obstacle_motion", "distance_m", "ego_speed_mph", "surface", "night",
-                      "left_lane", "right_lane", "summary"]),
+                      "left_lane", "right_lane", "road", "summary"]),
 }
 
 PARSE_SYSTEM = (
@@ -73,7 +75,9 @@ PARSE_SYSTEM = (
     "(left lane, middle lane, right lane). The ego car drives in the middle lane; the hazard appears ahead in that "
     "lane, and each side lane may hold an oncoming car, a parked car, or a curb. Rain or wet roads = wet, "
     "snow or ice = icy. Map animals to deer (large) or dog (small). Pick realistic defaults for anything unstated: "
-    "city street 30 mph, highway 60 mph, distance 25 m, side lanes clear. If the user refers to a previous scenario "
+    "city street 30 mph, highway 60 mph, distance 25 m, side lanes clear. road: city = downtown/urban/suburban "
+    "streets with buildings; curvy = winding, country, mountain or curved roads; straight = highways and anything "
+    "else. If the user refers to a previous scenario "
     "(e.g. 'same but on ice'), start from that scenario's parameters and change only what they mention.")
 
 
@@ -137,7 +141,10 @@ def _describe(params: dict) -> str:
                ([f"the {end_side.lower()} lane"] if end_lane != "curb" else [])
         hazard = (f"Hazard: {ob}, {d:.0f} m ahead, currently {start}, moving toward the {end_side} at "
                   f"{v:.1f} m/s (~{v * 2.237:.0f} mph). It will cross {', then '.join(path)} and keep going.")
-    return (f"{hazard} Lanes are {LANE_W} m wide; you are in the middle lane. "
+    road = {"city": "City street lined with sidewalks, trees and buildings. ",
+            "curvy": "Winding road that bends ahead (for this simulation, braking and lane changes behave as on a "
+                     "straight road). "}.get(params.get("road", "straight"), "Straight road. ")
+    return (f"{road}{hazard} Lanes are {LANE_W} m wide; you are in the middle lane. "
             f"Your speed: {params['ego_speed_mph']:.0f} mph. Surface: {params['surface']}. "
             f"{'Night' if params['night'] else 'Daylight'}. Left lane: {left}. Right lane: {right}.")
 

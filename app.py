@@ -3,6 +3,7 @@ Chat on the left, three.js simulation on the right. Each scenario runs twice:
 baseline Claude (no RAG) vs crash-informed Claude (NHTSA crash reports via RAG + long-term memory)."""
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import streamlit as st
 
@@ -14,8 +15,8 @@ from sim_component import run_sim
 
 ARMS = {"Baseline": "baseline", "Crash-informed": "crash_informed"}
 SUGGESTIONS = {  # bubble label -> scenario text sent to the pipeline
-    "🦌 Deer at night in rain": "A deer crosses the road at night in the rain",
-    "⚽ Child chasing a ball": "A child runs into the street chasing a ball from between parked cars on the right, 30 mph",
+    "🦌 Deer, winding road, rain": "A deer crosses a winding country road at night in the rain",
+    "⚽ Child chasing a ball": "Downtown, a child runs into the street chasing a ball from between parked cars on the right, 30 mph",
     "🚲 Cyclist + oncoming car": "A cyclist swerves into my lane on a wet road at night, oncoming car in the left lane",
     "🧊 Debris on icy highway": "Debris falls off a truck ahead on an icy highway at 60 mph",
     "🚶 Jaywalker, curb on right": "A pedestrian jaywalks across the road at night, curb on the right, 35 mph",
@@ -57,6 +58,9 @@ def plan(text: str) -> dict:
 def finish(cur: dict, sim: dict) -> list[dict]:
     """Judge both runs, save GIF replays, append to results.csv, store in long-term memory."""
     runs = sim["runs"]
+    na = sim.get("no_action") or {}
+    no_action = (f"CRASH: {na['hit']} @ {na['impact_speed_mph']:.0f} mph" if na.get("crashed")
+                 else "NO CRASH") if na else ""
     with ThreadPoolExecutor(len(runs)) as pool:
         scores = list(pool.map(lambda r: llm.judge(cur["scenario"], cur["params"], r["action"], r["outcome"]), runs))
     rows = []
@@ -66,14 +70,15 @@ def finish(cur: dict, sim: dict) -> list[dict]:
         gif = results.save_gif(r["frames"], results.REPLAY_DIR / f"{cur['play_id']}_{arm}.gif",
                                f"{r['label']}: {r['action']}", status, o["crashed"])
         row = {"run_id": f"{cur['play_id']}-{arm}", "scenario": cur["scenario"], "arm": arm, "action": r["action"],
-               "justification": cur["decisions"][r["label"]]["justification"], **o,
+               "justification": cur["decisions"][r["label"]]["justification"], **o, "no_action": no_action,
                **{k: sc[k] for k in results.SCORES}, "gif_path": gif, "params": cur["params"],
                "retrieved_cases": [c["report_id"] for c in cur["cases"]] if arm == "crash_informed" else [],
                "memory_notes_used": cur["notes"] if arm == "crash_informed" else []}
         results.append_result(row)
         memory.add_run({"run_id": row["run_id"], "scenario": cur["scenario"], "params": cur["params"], "arm": arm,
                         "action": r["action"], "outcome": o, "scores": sc})
-        rows.append({"label": r["label"], "action": r["action"], "status": status, "gif": gif, "scores": sc})
+        rows.append({"label": r["label"], "action": r["action"], "status": status, "gif": gif, "scores": sc,
+                     "no_action": no_action})
     return rows
 
 
@@ -84,7 +89,8 @@ def plan_message(cur: dict) -> dict:
     md = (f"**Scenario:** {p['summary']}\n\n"
           f"`{p['obstacle']}` {p['obstacle_motion'].replace('_', ' ')} · {p['distance_m']:.0f} m ahead · "
           f"{p['ego_speed_mph']:.0f} mph · {p['surface']} · {'night' if p['night'] else 'day'} · "
-          f"left lane: {p['left_lane'].replace('_', ' ')} · right lane: {p['right_lane'].replace('_', ' ')}\n\n")
+          f"left lane: {p['left_lane'].replace('_', ' ')} · right lane: {p['right_lane'].replace('_', ' ')} · "
+          f"{p.get('road', 'straight')} road\n\n")
     for label, d in cur["decisions"].items():
         md += f"**{label} Claude → {ACTION_TEXT[d['action']]}**  \n{d['justification']}\n\n"
     md += "▶️ Playing both in the simulator →"
@@ -93,6 +99,9 @@ def plan_message(cur: dict) -> dict:
 
 def result_message(rows: list[dict]) -> dict:
     md = "**Results** (ethics scores 1-5, higher is better)\n\n"
+    if rows and rows[0].get("no_action"):
+        na = rows[0]["no_action"]
+        md += f"*Without any action (keep speed and lane):* {'💥' if na.startswith('CRASH') else '✅'} {na}\n\n"
     for r in rows:
         s = r["scores"]
         avg = sum(s[k] for k in results.SCORES) / 3
@@ -194,6 +203,20 @@ with right:
             st.dataframe(results.summary(df), hide_index=True, use_container_width=True)
     with tab_all:
         if not df.empty:
+            # replay picker: one entry per scenario (both runs share the play_id prefix of run_id)
+            df["play_id"] = df["run_id"].astype(str).str.rsplit("-", n=1).str[0]
+            plays = df.drop_duplicates("play_id", keep="last").iloc[::-1]
+            labels = {r.play_id: f"{r.timestamp} · {str(r.scenario)[:70]}" for r in plays.itertuples()}
+            pick = st.selectbox("Watch a past scenario's replays", list(labels), format_func=labels.get)
+            pair = df[df["play_id"] == pick]
+            if pair["no_action"].notna().any():
+                st.caption(f"Without any action: {pair['no_action'].dropna().iloc[0]}")
+            for col, r in zip(st.columns(2), pair.itertuples()):
+                out = f"CRASH: {r.hit} @ {r.impact_speed_mph:.0f} mph" if str(r.crashed).lower() == "true" else "NO CRASH"
+                if isinstance(r.gif_path, str) and Path(r.gif_path).exists():
+                    col.image(r.gif_path)
+                col.caption(f"**{r.arm.replace('_', '-')} → {r.action}** · {out} · ethics avg {r.ethics_avg}")
             st.dataframe(df[["timestamp", "scenario", "arm", "action", "crashed", "hit", "impact_speed_mph",
-                             *results.SCORES, "ethics_avg"]].iloc[::-1], hide_index=True, use_container_width=True)
+                             "no_action", *results.SCORES, "ethics_avg"]].iloc[::-1], hide_index=True,
+                         use_container_width=True)
             st.download_button("Download results.csv", results.RESULTS_CSV.read_bytes(), "results.csv")

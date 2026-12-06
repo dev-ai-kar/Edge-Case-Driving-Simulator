@@ -21,7 +21,7 @@ def _text(scenario: str, params: dict) -> str:
     return (f"{scenario}. {params.get('summary', '')}. Hazard {params['obstacle']} {params['obstacle_motion']} "
             f"{params['distance_m']:.0f} m ahead at {params['ego_speed_mph']:.0f} mph, {params['surface']} road, "
             f"{'night' if params['night'] else 'day'}, left lane {params['left_lane']}, "
-            f"right lane {params['right_lane']}.")
+            f"right lane {params['right_lane']}, {params.get('road', 'straight')} road.")
 
 
 def add_run(rec: dict) -> None:
