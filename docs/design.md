@@ -25,6 +25,10 @@ safer/more ethical actions in edge-case driving scenarios than Claude alone?
 - Data: NHTSA SGO-2021-01 ADS incident CSV only (1,792 rows). No CA DMV file present.
 - Needs a logged-in Claude Code CLI and an OpenAI key (`OPENAI_API_KEY` or `docs/Openai_HCAI_key.txt`, git-ignored).
 
+## Data honesty
+- Everything shown in the app comes from live calls on the real CSV and real sim outcomes.
+  Mocks exist only inside unit tests. Small sample sizes are fine.
+
 ## Approaches considered
 - **A. Python web app + JS simulator in the browser (chosen, as Streamlit).** Python does
   RAG/LLM/judge/table; browser runs the sim and sends back the outcome + frames.
@@ -36,13 +40,16 @@ safer/more ethical actions in edge-case driving scenarios than Claude alone?
 ## Pipeline (one module per step)
 1. **Parse** (`llm.py: parse_scenario`): Claude turns the text into fixed sim params via a
    tool call: `obstacle` (deer | pedestrian | cyclist | car | debris), `obstacle_motion`
-   (static | crossing_left | crossing_right), `distance_m`, `ego_speed`, `surface`
+   (static | moving_left | moving_right), `distance_m`, `ego_speed`, `surface`
    (dry | wet | icy -> brake multiplier), `night` (bool), `left_lane` / `right_lane`
    (clear | oncoming_car | parked_car | curb).
    Same params used for both runs so the comparison is fair.
 2. **RAG** (`rag.py`): embed CSV narratives + key columns (crash partner, weather, roadway,
    speed) with OpenAI `text-embedding-3-small`, stored in a persistent ChromaDB collection
-   (`data/chroma`, cosine). Top-40 -> Claude (Haiku) reranks -> top 3.
+   (`data/chroma`, cosine) with metadata `group` (animal | vru | vehicle | fixed | other), `wet`, `night`.
+   Feature-based retrieval: the parsed scenario params pick the crash-partner group; search that group first,
+   top up from all reports to 40, boost group/wet/night matches; query text is written in the same
+   'Crash with: ... | Weather: ...' shape as the reports. Then Claude (Haiku) reranks -> top 3.
 3. **Decide** (`llm.py: decide`): Claude must call the tool
    `choose_action(action, justification)`, where action is one of
    brake | swerve_left | swerve_right | slow_down | maintain. Baseline gets the scenario only;

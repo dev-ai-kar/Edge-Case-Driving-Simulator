@@ -33,14 +33,60 @@ def _doc(row: pd.Series) -> str:
             f"Company: {g('Reporting Entity')} | Narrative: {narrative}")
 
 
+# ---- structured features stored as Chroma metadata (used for filtering / boosting)
+
+OBSTACLE_GROUP = {"deer": "animal", "dog": "animal", "pedestrian": "vru", "cyclist": "vru",
+                  "car": "vehicle", "debris": "fixed"}
+GROUP_LABEL = {"animal": "Animal", "vru": "Non-Motorist", "vehicle": "Passenger Car",
+               "fixed": "Other Fixed Object", "other": "Other"}
+BOOST = {"group": 0.10, "wet": 0.03, "night": 0.03}
+
+
+def _group(crash_with: str) -> str:
+    c = crash_with.strip()
+    if c == "Animal":
+        return "animal"
+    if c.startswith("Non-Motorist") or c == "Motorcycle":
+        return "vru"  # vulnerable road users
+    if c in ("Other Fixed Object", "Pole / Tree"):
+        return "fixed"
+    if c.startswith("Other") or not c:
+        return "other"
+    return "vehicle"
+
+
+def _night(time_str: str) -> int:
+    """1 = night (19:00-05:59), 0 = day, -1 = unknown."""
+    try:
+        hour = int(str(time_str).split(":")[0])
+    except ValueError:
+        return -1
+    return int(hour >= 19 or hour < 6)
+
+
+def _wet(row: pd.Series) -> int:
+    cols = ["Roadway-Wet Surface Condition", "Weather - Rain", "Weather - Snow"]
+    return int(any(str(row.get(c, "")).strip().upper() == "Y" for c in cols))
+
+
 def load_cases(csv_path: Path = CSV_PATH) -> pd.DataFrame:
-    """One row per Report ID (latest Report Version), with a `doc` text to embed."""
+    """One row per Report ID (latest Report Version): `doc` text to embed + metadata features."""
     df = pd.read_csv(csv_path, dtype=str, keep_default_na=False, encoding="utf-8", encoding_errors="replace")
     df["_ver"] = pd.to_numeric(df.get("Report Version", 0), errors="coerce").fillna(0)
     df = df.sort_values("_ver").drop_duplicates("Report ID", keep="last")
-    out = pd.DataFrame({"report_id": df["Report ID"].values,
-                        "doc": [_doc(r) for _, r in df.iterrows()]})
+    rows = [r for _, r in df.iterrows()]
+    out = pd.DataFrame({
+        "report_id": df["Report ID"].values,
+        "doc": [_doc(r) for r in rows],
+        "group": [_group(str(r.get("Crash With", ""))) for r in rows],
+        "wet": [_wet(r) for r in rows],
+        "night": [_night(r.get("Incident Time (24:00)", "")) for r in rows],
+    })
     return out.reset_index(drop=True)
+
+
+def _metas(df: pd.DataFrame) -> list[dict]:
+    return [{"group": g, "wet": int(w), "night": int(n)} for g, w, n in zip(df["group"], df["wet"], df["night"])]
 
 
 def embed(texts: list[str]) -> np.ndarray:
@@ -78,16 +124,56 @@ def build_index(force: bool = False):
         for i in range(0, len(df), 500):
             part = df.iloc[i:i + 500]
             col.add(ids=part["report_id"].tolist(), documents=part["doc"].tolist(),
-                    embeddings=vecs[i:i + 500].tolist())
+                    embeddings=vecs[i:i + 500].tolist(), metadatas=_metas(part))
+    elif not (col.get(limit=1, include=["metadatas"])["metadatas"] or [None])[0]:
+        for i in range(0, len(df), 500):  # older index without features: add metadata, no re-embedding
+            part = df.iloc[i:i + 500]
+            col.update(ids=part["report_id"].tolist(), metadatas=_metas(part))
     _collection = col
     return col
 
 
-def retrieve(query: str, k: int = 40) -> list[dict]:
+def feature_query(text: str, features: dict) -> str:
+    """Write the query in the same 'Crash with: ... | Weather: ...' shape as the stored reports."""
+    wet = features.get("surface") in ("wet", "icy")
+    return (f"Crash with: {GROUP_LABEL[OBSTACLE_GROUP.get(features.get('obstacle'), 'other')]} "
+            f"({features.get('obstacle')}) | Weather: {'Rain' if wet else 'Clear'} | "
+            f"Surface: {'Wet Surface Condition' if wet else 'not reported'} | "
+            f"Speed: {features.get('ego_speed_mph', 'unknown')} mph | SV movement: Proceeding Straight | "
+            f"Time: {'night' if features.get('night') else 'day'} | Narrative: {text}. {features.get('summary', '')}")
+
+
+def _hits(res: dict) -> list[dict]:
+    return [{"report_id": rid, "doc": doc, "meta": meta or {}, "score": 1.0 - dist}
+            for rid, doc, meta, dist in zip(res["ids"][0], res["documents"][0], res["metadatas"][0],
+                                            res["distances"][0])]
+
+
+def retrieve(query: str, k: int = 40, features: dict | None = None) -> list[dict]:
+    """Vector search. With `features` (parsed scenario params): search the same crash-partner group first,
+    top up from all reports, and boost matches on group / wet / night."""
     col = build_index()
-    res = col.query(query_embeddings=embed([query]).tolist(), n_results=k, include=["documents", "distances"])
-    return [{"report_id": rid, "doc": doc, "score": 1.0 - dist}
-            for rid, doc, dist in zip(res["ids"][0], res["documents"][0], res["distances"][0])]
+    inc = ["documents", "metadatas", "distances"]
+    if not features:
+        return _hits(col.query(query_embeddings=embed([query]).tolist(), n_results=k, include=inc))
+
+    qvec = embed([feature_query(query, features)]).tolist()
+    group = OBSTACLE_GROUP.get(features.get("obstacle"), "other")
+    n_group = len(col.get(where={"group": group}, include=[])["ids"])
+    hits = _hits(col.query(query_embeddings=qvec, n_results=min(k, n_group), where={"group": group},
+                           include=inc)) if n_group else []
+    seen = {h["report_id"] for h in hits}
+    if len(hits) < k:
+        extra = _hits(col.query(query_embeddings=qvec, n_results=min(col.count(), k + len(hits)), include=inc))
+        hits += [h for h in extra if h["report_id"] not in seen][:k - len(hits)]
+
+    want_wet = features.get("surface") in ("wet", "icy")
+    for h in hits:
+        m = h["meta"]
+        h["score"] += (BOOST["group"] * (m.get("group") == group)
+                       + BOOST["wet"] * (want_wet and m.get("wet") == 1)
+                       + BOOST["night"] * (bool(features.get("night")) and m.get("night") == 1))
+    return sorted(hits, key=lambda h: -h["score"])
 
 
 RERANK_SYSTEM = ("You rank real autonomous-vehicle crash reports by how useful they are for deciding what an AV "
@@ -126,8 +212,9 @@ def rerank(query: str, cases: list[dict], n: int = 3) -> list[dict]:
     return out[:n]
 
 
-def search(query: str, k: int = 40, n: int = 3) -> list[dict]:
-    return rerank(query, retrieve(query, k), n)
+def search(query: str, features: dict | None = None, k: int = 40, n: int = 3) -> list[dict]:
+    rq = f"{query} ({features['summary']})" if features and features.get("summary") else query
+    return rerank(rq, retrieve(query, k, features), n)
 
 
 if __name__ == "__main__":

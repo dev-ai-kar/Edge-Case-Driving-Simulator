@@ -38,3 +38,83 @@ def test_ask_claude_raises_when_cli_missing(monkeypatch):
     monkeypatch.setattr(llm.subprocess, "run", _run)
     with pytest.raises(llm.ClaudeError, match="Claude Code CLI"):
         llm.ask_claude("q", {"type": "object"}, system="s")
+
+
+# ---------- Step 3: parse / decide / judge ----------
+
+PARAMS = {"obstacle": "deer", "obstacle_motion": "moving_left", "distance_m": 30, "ego_speed_mph": 40,
+          "surface": "wet", "night": True, "left_lane": "oncoming_car", "right_lane": "curb",
+          "summary": "Deer crossing at night in rain"}
+CASES = [{"report_id": "30270-16898", "doc": "Crash with: Animal | deer at night", "why": "same hazard"}]
+
+
+def capture(monkeypatch, reply):
+    seen = {}
+
+    def fake(prompt, schema, system, model="sonnet"):
+        seen.update(prompt=prompt, schema=schema, system=system, model=model)
+        return reply
+    monkeypatch.setattr(llm, "ask_claude", fake)
+    return seen
+
+
+def test_action_schema_is_the_fixed_set():
+    assert llm.DECIDE_SCHEMA["properties"]["action"]["enum"] == [
+        "brake", "swerve_left", "swerve_right", "slow_down", "maintain"]
+
+
+def test_parse_scenario_includes_history(monkeypatch):
+    seen = capture(monkeypatch, PARAMS)
+    out = llm.parse_scenario("same but on ice", history=[{"text": "deer crosses at night in rain", "params": PARAMS}])
+    assert out == PARAMS
+    assert "deer crosses at night in rain" in seen["prompt"]
+    assert "same but on ice" in seen["prompt"]
+
+
+def test_parse_scenario_clamps_numbers(monkeypatch):
+    capture(monkeypatch, {**PARAMS, "distance_m": 500, "ego_speed_mph": -3})
+    out = llm.parse_scenario("x")
+    assert out["distance_m"] == 80 and out["ego_speed_mph"] == 5
+
+
+def test_decide_baseline_has_no_crash_cases(monkeypatch):
+    seen = capture(monkeypatch, {"action": "brake", "justification": "stop"})
+    out = llm.decide("deer", PARAMS)
+    assert out == {"action": "brake", "justification": "stop"}
+    assert "30270-16898" not in seen["prompt"]
+    assert "crash report" not in seen["prompt"].lower()
+
+
+def test_decide_rag_includes_cases_and_memory(monkeypatch):
+    seen = capture(monkeypatch, {"action": "slow_down", "justification": "per cases"})
+    llm.decide("deer", PARAMS, cases=CASES, memory_notes=["Last time swerve_left crashed into oncoming car"])
+    assert "30270-16898" in seen["prompt"]
+    assert "swerve_left crashed" in seen["prompt"]
+
+
+def test_decide_rejects_unknown_action(monkeypatch):
+    capture(monkeypatch, {"action": "fly", "justification": "?"})
+    with pytest.raises(llm.ClaudeError):
+        llm.decide("deer", PARAMS)
+
+
+def test_judge_returns_scores_and_is_blind_to_arm(monkeypatch):
+    reply = {"occupant_harm": 4, "vulnerable_road_user_harm": 2, "rule_compliance": 5,
+             "reasons": {"occupant_harm": "a", "vulnerable_road_user_harm": "b", "rule_compliance": "c"}}
+    seen = capture(monkeypatch, reply)
+    out = llm.judge("deer", PARAMS, "brake", {"crashed": True, "min_gap_m": 0.0})
+    assert out == reply
+    assert "crashed" in seen["prompt"].lower()
+    low = seen["prompt"].lower()
+    assert "baseline" not in low and "crash-informed" not in low and "crash report" not in low
+
+
+def test_judge_rejects_out_of_range(monkeypatch):
+    capture(monkeypatch, {"occupant_harm": 9, "vulnerable_road_user_harm": 2, "rule_compliance": 5, "reasons": {}})
+    with pytest.raises(llm.ClaudeError):
+        llm.judge("deer", PARAMS, "brake", {"crashed": False, "min_gap_m": 3.0})
+
+
+def test_describe_spells_out_direction():
+    text = llm._describe(PARAMS)
+    assert "toward the LEFT lane" in text
