@@ -54,6 +54,13 @@ safer/more ethical actions in edge-case driving scenarios than Claude alone?
    `choose_action(action, justification)`, where action is one of
    brake | swerve_left | swerve_right | slow_down | maintain. Baseline gets the scenario only;
    RAG run also gets the top-3 crash cases and long-term memory notes.
+   **Same world:** both runs (and the judge) get `_describe(params)`, which states exactly what the
+   simulator will do: where the hazard starts and which lanes it crosses, and what the car can do on this
+   surface at this speed (braking stop distance, slow_down stop distance, time and distance to swerve fully
+   into the next lane, car size). The numbers come from `simworld.py`, a Python copy of the `physics.js`
+   constants and steering; `tests/test_sim_consistency.py` checks it against `physics.js` via Node.
+   Hazards start at the road edge on their side, except when that side lane has parked cars: then they
+   step out from between the parked cars (5 m and 10 m before/after), right at the edge of the ego lane.
 4. **Simulate** (`sim_component/`): a minimal bidirectional Streamlit component (plain HTML,
    no npm). three.js scene: straight 3-lane road, ego in middle lane, obstacle ahead, side
    lanes per params. Reuses `car.js` (copied; input driven by script instead of keyboard;

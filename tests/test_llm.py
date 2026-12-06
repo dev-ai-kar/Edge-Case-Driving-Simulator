@@ -4,6 +4,7 @@ import subprocess
 import pytest
 
 import llm
+import simworld
 
 
 def fake_run(payload):
@@ -144,3 +145,21 @@ def test_describe_mentions_road_and_defaults_to_straight():
     assert llm._describe({**PARAMS, "road": "city"}).startswith("City street")
     assert "behave as on a straight road" in llm._describe({**PARAMS, "road": "curvy"})
     assert llm._describe(PARAMS).startswith("Straight road")  # old params without "road"
+
+
+def test_describe_child_steps_out_between_parked_cars():
+    p = {**PARAMS, "obstacle": "pedestrian", "obstacle_motion": "moving_left", "left_lane": "clear",
+         "right_lane": "parked_car"}
+    text = llm._describe(p)
+    assert "stepping out from between the parked cars on the RIGHT, right at the edge of your lane" in text
+    assert "It will cross your lane, then the left lane" in text  # not the parked lane
+    assert "Right lane: parked cars (5 m and 10 m before and after the hazard)" in text
+
+
+def test_describe_states_what_the_car_can_do():
+    text = llm._describe(PARAMS)  # wet, 40 mph = 17.9 m/s
+    assert "car is 2.2 m wide" in text
+    assert "brake: 5.0 m/s², stops in 32 m" in text           # 17.88^2 / (2*5)
+    assert "slow_down: 2.0 m/s², stops in 80 m" in text        # 40% of full braking
+    t, d = simworld.lane_change(40 * simworld.MPH, "wet")
+    assert f"swerve: fully into the next lane after {t:.1f} s ({d:.0f} m further)" in text

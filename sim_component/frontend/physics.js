@@ -26,6 +26,7 @@ export const HAZARDS = {
   debris: { w: 1.2, l: 1.0, v: 0.0 },
 };
 const ONCOMING_SPEED = 13.4;                    // 30 mph
+export const PARKED_DZ = [-10, -5, 5, 10];      // parked cars, metres before/after the hazard (gap where it steps out)
 
 // ------------------------------------------------------------------ geometry
 
@@ -74,11 +75,13 @@ export function createWorld(params, action) {
   const leftEdge = params.left_lane === 'curb' ? LANE_W / 2 : LANE_W * 1.5;
   const rightEdge = -(params.right_lane === 'curb' ? LANE_W / 2 : LANE_W * 1.5);
 
-  // hazard enters from the road edge on the side it comes from and keeps crossing
+  // hazard enters from the side it comes from and keeps crossing. It starts at the road edge, except when
+  // that side lane holds parked cars: then it steps out from between them, right at the edge of the ego lane.
+  const startX = (lane, edge) => (lane === 'parked_car' ? LANE_W / 2 : Math.abs(edge)) + hz.w / 2;
   let hx = 0, hv = 0;
   const motion = hz.v === 0 ? 'static' : params.obstacle_motion;
-  if (motion === 'moving_left') { hx = rightEdge - hz.w / 2; hv = hz.v; }
-  if (motion === 'moving_right') { hx = leftEdge + hz.w / 2; hv = -hz.v; }
+  if (motion === 'moving_left') { hx = -startX(params.right_lane, rightEdge); hv = hz.v; }
+  if (motion === 'moving_right') { hx = startX(params.left_lane, leftEdge); hv = -hz.v; }
 
   const others = [];
   for (const [side, kind] of [[1, params.left_lane], [-1, params.right_lane]]) {
@@ -89,7 +92,7 @@ export function createWorld(params, action) {
       others.push({ kind: 'oncoming car', x, z: D + ONCOMING_SPEED * tArrive, vz: -ONCOMING_SPEED, w: 2.0, l: 4.4, h: Math.PI });
     }
     if (kind === 'parked_car') {
-      for (const dz of [-6, 0, 6]) others.push({ kind: 'parked car', x, z: D + dz, vz: 0, w: 2.0, l: 4.4, h: 0 });
+      for (const dz of PARKED_DZ) others.push({ kind: 'parked car', x, z: D + dz, vz: 0, w: 2.0, l: 4.4, h: 0 });
     }
   }
 

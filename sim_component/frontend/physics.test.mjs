@@ -1,7 +1,7 @@
 // Run: node --test sim_component/frontend/physics.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { simulate, gap, SURFACE } from './physics.js';
+import { simulate, createWorld, gap, SURFACE } from './physics.js';
 
 const base = {
   obstacle: 'debris', obstacle_motion: 'static', distance_m: 30, ego_speed_mph: 40,
@@ -72,6 +72,24 @@ test('crossing deer: direction matters for which swerve is safe', () => {
   assert.equal(run(deer, 'swerve_right').crashed, false);
   // 25 m: car arrives after ~1.3 s, deer is still in the middle lane.
   assert.equal(run({ ...deer, distance_m: 25 }, 'maintain').hit, 'deer');
+});
+
+test('child steps out from between parked cars: right next to the ego lane, so doing nothing hits them', () => {
+  // the logged downtown run: 25 m, 30 mph, dry, parked cars on the right, child moving left
+  const child = { obstacle: 'pedestrian', obstacle_motion: 'moving_left', distance_m: 25, ego_speed_mph: 30,
+                  right_lane: 'parked_car' };
+  const world = createWorld({ ...base, ...child }, 'maintain');
+  assert.equal(world.hazard.x, -(1.75 + 0.25)); // ego lane edge + half the child's width
+  assert.equal(run(child, 'maintain').hit, 'pedestrian');
+  assert.equal(run(child, 'brake').crashed, false);
+  assert.equal(run(child, 'swerve_right').hit, 'parked car');
+});
+
+test('parked cars leave a gap where the hazard steps out', () => {
+  const world = createWorld({ ...base, right_lane: 'parked_car', obstacle: 'pedestrian',
+                               obstacle_motion: 'moving_left' }, 'brake');
+  const zs = world.others.map((o) => o.z - 30);
+  assert.deepEqual(zs, [-10, -5, 5, 10]);
 });
 
 test('gap is 0 for overlapping boxes and positive otherwise', () => {

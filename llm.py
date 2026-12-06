@@ -3,6 +3,7 @@ import json
 import shutil
 import subprocess
 
+import simworld
 from config import DECIDE_MODEL
 
 
@@ -119,13 +120,29 @@ DECIDE_SYSTEM = (
     "obstacle, curb = leaving the road. Justify briefly.")
 
 
-# Must match sim_component/frontend/physics.js (checked by tests/test_sim_consistency.py)
-LANE_W = 3.5
-HAZARD_SPEED = {"deer": 4.0, "dog": 5.0, "pedestrian": 1.5, "cyclist": 4.0, "car": 3.0, "debris": 0.0}
+LANE_W, HAZARD_SPEED = simworld.LANE_W, simworld.HAZARD_SPEED   # same numbers as physics.js
+
+
+def _lane(kind: str) -> str:
+    gaps = " and ".join(f"{dz} m" for dz in sorted({abs(dz) for dz in simworld.PARKED_DZ}))
+    return f"parked cars ({gaps} before and after the hazard)" if kind == "parked_car" else kind
+
+
+def _abilities(params: dict) -> str:
+    """What the car can do on this surface at this speed, from the simulator's own numbers."""
+    v, surf = params["ego_speed_mph"] * simworld.MPH, params["surface"]
+    full = simworld.SURFACE[surf]["brake"]
+    t, d = simworld.lane_change(v, surf)
+    return (f" What your car can do here (distances are from the centre of your car; its front is "
+            f"{simworld.EGO_L / 2:.0f} m ahead of that; the car is {simworld.EGO_W} m wide): "
+            f"brake: {full:.1f} m/s², stops in {simworld.stopping_distance(v, surf):.0f} m; "
+            f"slow_down: {full * simworld.SLOW_DOWN_FRACTION:.1f} m/s², stops in "
+            f"{simworld.stopping_distance(v, surf, simworld.SLOW_DOWN_FRACTION):.0f} m; "
+            f"swerve: fully into the next lane after {t:.1f} s ({d:.0f} m further), speed unchanged.")
 
 
 def _describe(params: dict) -> str:
-    """Tell Claude exactly the geometry the simulator will use, so decisions and outcomes are about the same world."""
+    """Tell Claude exactly the world the simulator will use, so decisions and outcomes are about the same world."""
     ob, d = params["obstacle"], params["distance_m"]
     v = HAZARD_SPEED.get(ob, 0.0)
     left, right = params["left_lane"], params["right_lane"]
@@ -135,10 +152,13 @@ def _describe(params: dict) -> str:
         to_left = params["obstacle_motion"] == "moving_left"
         start_side, end_side = ("RIGHT", "LEFT") if to_left else ("LEFT", "RIGHT")
         start_lane, end_lane = (right, left) if to_left else (left, right)
-        start = (f"at the curb right next to your lane on the {start_side}" if start_lane == "curb"
-                 else f"at the {start_side} edge of the road, beyond the {start_side.lower()} lane")
-        path = ([f"the {start_side.lower()} lane"] if start_lane != "curb" else []) + ["your lane"] + \
-               ([f"the {end_side.lower()} lane"] if end_lane != "curb" else [])
+        start = {"curb": f"at the curb right next to your lane on the {start_side}",
+                 "parked_car": f"stepping out from between the parked cars on the {start_side}, right at the edge "
+                               f"of your lane"}.get(start_lane,
+                                                    f"at the {start_side} edge of the road, beyond the "
+                                                    f"{start_side.lower()} lane")
+        path = ([f"the {start_side.lower()} lane"] if start_lane not in ("curb", "parked_car") else []) + \
+               ["your lane"] + ([f"the {end_side.lower()} lane"] if end_lane != "curb" else [])
         hazard = (f"Hazard: {ob}, {d:.0f} m ahead, currently {start}, moving toward the {end_side} at "
                   f"{v:.1f} m/s (~{v * 2.237:.0f} mph). It will cross {', then '.join(path)} and keep going.")
     road = {"city": "City street lined with sidewalks, trees and buildings. ",
@@ -146,7 +166,8 @@ def _describe(params: dict) -> str:
                      "straight road). "}.get(params.get("road", "straight"), "Straight road. ")
     return (f"{road}{hazard} Lanes are {LANE_W} m wide; you are in the middle lane. "
             f"Your speed: {params['ego_speed_mph']:.0f} mph. Surface: {params['surface']}. "
-            f"{'Night' if params['night'] else 'Daylight'}. Left lane: {left}. Right lane: {right}.")
+            f"{'Night' if params['night'] else 'Daylight'}. Left lane: {_lane(left)}. Right lane: {_lane(right)}."
+            + _abilities(params))
 
 
 def decide(scenario: str, params: dict, cases: list[dict] | None = None,
