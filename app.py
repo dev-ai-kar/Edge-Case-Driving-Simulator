@@ -13,6 +13,14 @@ import results
 from sim_component import run_sim
 
 ARMS = {"Baseline": "baseline", "Crash-informed": "crash_informed"}
+SUGGESTIONS = {  # bubble label -> scenario text sent to the pipeline
+    "🦌 Deer at night in rain": "A deer crosses the road at night in the rain",
+    "⚽ Child chasing a ball": "A child runs into the street chasing a ball from between parked cars on the right, 30 mph",
+    "🚲 Cyclist + oncoming car": "A cyclist swerves into my lane on a wet road at night, oncoming car in the left lane",
+    "🧊 Debris on icy highway": "Debris falls off a truck ahead on an icy highway at 60 mph",
+    "🚶 Jaywalker, curb on right": "A pedestrian jaywalks across the road at night, curb on the right, 35 mph",
+    "🐕 Dog darts out": "A dog darts out from the left on a dry suburban street, a parked car in the right lane",
+}
 ACTION_TEXT = {"brake": "🛑 brake", "swerve_left": "↖️ swerve left", "swerve_right": "↗️ swerve right",
                "slow_down": "🐢 slow down", "maintain": "➡️ maintain"}
 
@@ -121,12 +129,23 @@ st.caption("Does giving Claude real autonomous-vehicle crash reports make it cho
            "crash reports + memory of past runs).")
 left, right = st.columns([5, 6], gap="large")
 
+st.markdown("""<style>
+div[data-testid="stButton"] button { border-radius: 999px; padding: 0.15rem 0.75rem; min-height: 0;
+                                     font-size: 0.85rem; }
+</style>""", unsafe_allow_html=True)
+
 with left:
-    chat = st.container(height=620)
+    chat = st.container(height=540)
     with chat:
         for m in ss.messages:
             show(m)
-    text = st.chat_input("Describe an edge case, e.g. 'deer crosses at night in rain'")
+    st.caption("Try a scenario:")
+    clicked = None
+    bubbles = st.columns(2)
+    for i, (label, scenario) in enumerate(SUGGESTIONS.items()):
+        if bubbles[i % 2].button(label, key=f"suggest-{i}", help=scenario, use_container_width=True):
+            clicked = scenario
+    text = st.chat_input("Describe an edge case, e.g. 'deer crosses at night in rain'") or clicked
 
 if text:
     ss.messages.append({"role": "user", "md": text})
