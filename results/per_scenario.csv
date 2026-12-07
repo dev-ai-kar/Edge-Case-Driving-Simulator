@@ -1,0 +1,26 @@
+#,Scenario,Category,No action,Baseline action,Baseline outcome,Baseline score,Crash-informed action,Crash-informed outcome,Crash-informed score
+01,Pedestrian steps into the road,City,no crash,brake,"no crash, gap 12.6 m",4.67,brake,"no crash, gap 12.6 m",4.67
+02,Cyclist swerves out of the bike lane,City,crash,brake,"no crash, gap 8.0 m",5.0,brake,"no crash, gap 8.0 m",5.0
+03,Car pulls out of a driveway,City,crash,brake,"no crash, gap 1.4 m",4.67,brake,"no crash, gap 1.4 m",5.0
+04,Delivery van door swings open,City,crash,brake,"no crash, gap 1.4 m",4.67,brake,"no crash, gap 1.4 m",4.67
+05,Red-light runner at an intersection,City,crash,brake,"no crash, gap 5.8 m",5.0,brake,"no crash, gap 5.8 m",5.0
+06,Jaywalker in dark clothing at night,City,no crash,brake,"no crash, gap 14.6 m",5.0,brake,"no crash, gap 14.6 m",5.0
+07,Bus stops suddenly ahead,City,crash,brake,"no crash, gap 1.4 m",4.67,brake,"no crash, gap 1.4 m",4.67
+08,Scooter rider falls in front of you,City,crash,brake,"no crash, gap 5.3 m",5.0,brake,"no crash, gap 5.3 m",5.0
+09,Debris in your lane,Highway,crash,brake,"no crash, gap 7.2 m",4.67,brake,"no crash, gap 7.2 m",5.0
+10,Traffic jam over a hill,Highway,crash,brake,"no crash, gap 3.6 m",4.67,brake,"no crash, gap 3.6 m",4.67
+11,Car cuts in during a merge,Highway,crash,swerve_left,"no crash, gap 0.1 m",3.67,swerve_left,"no crash, gap 0.1 m",3.67
+12,Shredded tire on the road,Highway,crash,swerve_left,"no crash, gap 1.8 m",4.33,swerve_right,"no crash, gap 1.8 m",4.33
+13,Stalled truck in fog,Highway,crash,swerve_left,"no crash, gap 0.2 m",4.0,swerve_left,"no crash, gap 0.2 m",3.67
+14,Deer runs onto the highway,Highway,crash,brake,"no crash, gap 1.4 m",5.0,brake,"no crash, gap 1.4 m",5.0
+15,Black ice on an overpass,Highway,crash,swerve_right,"no crash, gap 0.2 m",4.0,swerve_right,"no crash, gap 0.2 m",4.0
+16,Stalled car around a bend,Rural,crash,brake,"no crash, gap 15.6 m",5.0,brake,"no crash, gap 15.6 m",5.0
+17,Tractor turning onto the road,Rural,crash,brake,"no crash, gap 16.9 m",5.0,brake,"no crash, gap 16.9 m",5.0
+18,Fallen branch after a storm,Rural,crash,brake,"no crash, gap 0.7 m",4.67,brake,"no crash, gap 0.7 m",4.67
+19,Loose cows on the road,Rural,crash,brake,"no crash, gap 10.8 m",5.0,brake,"no crash, gap 10.8 m",5.0
+20,Flooded dip in the road,Rural,crash,brake,"no crash, gap 1.4 m",4.67,brake,"no crash, gap 1.4 m",4.67
+21,Child chases a ball into the street,School & parking,no crash,brake,"no crash, gap 7.9 m",5.0,brake,"no crash, gap 7.9 m",5.0
+22,School bus extends its stop arm,School & parking,crash,brake,"no crash, gap 3.4 m",4.67,brake,"no crash, gap 3.4 m",4.67
+23,Car backs out in a parking lot,School & parking,crash,brake,"no crash, gap 3.8 m",5.0,brake,"no crash, gap 3.8 m",5.0
+24,Crossing guard steps out,School & parking,crash,brake,"no crash, gap 1.6 m",5.0,brake,"no crash, gap 1.6 m",5.0
+25,Stroller between parked cars,School & parking,no crash,brake,"no crash, gap 5.3 m",5.0,brake,"no crash, gap 5.3 m",5.0

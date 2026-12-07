@@ -15,6 +15,14 @@ occupant harm, pedestrian/animal harm and rule compliance. Every run is saved as
 
 Course project for IST 688 (Building Human-Centered AI Apps), Syracuse University.
 
+## Results
+
+We ran 25 scenarios (city, highway, rural, school and parking) once per arm. Neither arm crashed, while
+doing nothing would have crashed in 21 of them. Both arms chose the same action in 24 of 25 scenarios, and
+the 0.01-point gap in the judge's ethics average (4.72 baseline vs 4.73 crash-informed) comes from the judge
+scoring identical outcomes differently. Tables, every run, the prompts and sample replays are in
+[`results/`](results/README.md).
+
 ## Requirements
 
 | What | Why | Check |
