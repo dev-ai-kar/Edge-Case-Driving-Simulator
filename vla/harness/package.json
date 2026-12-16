@@ -1,9 +1,0 @@
-{
-  "name": "vla-harness",
-  "private": true,
-  "type": "module",
-  "description": "Headless harness for the VLA driving simulator: scripted-expert recording and closed-loop evaluation",
-  "dependencies": {
-    "playwright": "1.58.2"
-  }
-}
