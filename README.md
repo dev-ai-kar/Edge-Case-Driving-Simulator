@@ -15,7 +15,17 @@ occupant harm, pedestrian/animal harm and rule compliance. Every run is saved as
 
 Course project for IST 688 (Building Human-Centered AI Apps), Syracuse University.
 
-## Results
+## SimpleVLA: a network that drives the simulator (IST 691)
+
+The [`vla/`](vla/README.md) folder adds a trained vision-language-action model to the driving simulator in
+`simulation/` (IST 691 Deep Learning in Practice, Group 3). A 30K-parameter Keras network reads a 64x64
+first-person frame plus an instruction ("Always take left" / "Always take right" on Fork Road, "Drive" on Curved
+Track) and presses the arrow keys. It is trained on the simulator's bundled human recordings plus recordings made
+with a scripted expert (with DART-style noise), exported to the simulator's `model.json`, and tested by letting it
+drive the real simulator in a headless harness. Everything runs from
+[`vla/IST691_SimpleVLA.ipynb`](vla/IST691_SimpleVLA.ipynb).
+
+## Results (IST 688 app)
 
 We ran 25 scenarios (city, highway, rural, school and parking) once per arm. Neither arm crashed, while
 doing nothing would have crashed in 21 of them. Both arms chose the same action in 24 of 25 scenarios, and
@@ -144,4 +154,6 @@ simulation/            the original 3D driving simulator this project builds on
 NHSTA Data/            NHTSA Standing General Order ADS crash reports (CSV)
 docs/design.md         design and decisions
 tests/                 pytest + node tests
+vla/                   IST 691: SimpleVLA (Keras), expert recordings, headless harness, notebook, models
+
 ```

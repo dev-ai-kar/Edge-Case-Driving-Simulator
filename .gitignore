@@ -14,3 +14,8 @@ data/
 
 # course handout, not part of the app
 Project-Overview.pdf
+
+# VLA harness (vla/harness): npm install
+node_modules/
+# SimpleVLA (vla/): downloaded bundled recordings
+vla/.cache/
