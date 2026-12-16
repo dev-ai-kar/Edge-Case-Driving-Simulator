@@ -1,0 +1,55 @@
+{
+ "map": "track",
+ "recipe": "human",
+ "sources": [
+  "track_human"
+ ],
+ "train_frames": 6787,
+ "val_frames": 1170,
+ "test_frames": 4555,
+ "train_seconds": 21.567253589630127,
+ "best_epoch": 29,
+ "params": 30084,
+ "test": {
+  "all": {
+   "n": 4555,
+   "auroc_forward": 0.513083770032258,
+   "auroc_left": 0.6591468157964322,
+   "auroc_right": 0.6762206348789506,
+   "steer_acc": 0.3238199780461032,
+   "steer_macro_f1": 0.2901758035790752,
+   "forward_acc": 0.9141602634467618,
+   "exact_match": 0.2983534577387486
+  },
+  "track_clean": {
+   "n": 798,
+   "auroc_forward": 0.36033660589060307,
+   "auroc_left": 0.6065918105133791,
+   "auroc_right": 0.6572317786095807,
+   "steer_acc": 0.2606516290726817,
+   "steer_macro_f1": 0.22686309781962344,
+   "forward_acc": 0.9711779448621554,
+   "exact_match": 0.24937343358395989
+  },
+  "track_dart": {
+   "n": 1605,
+   "auroc_forward": 0.3657026522018016,
+   "auroc_left": 0.7149176359702676,
+   "auroc_right": 0.6731257631257631,
+   "steer_acc": 0.3862928348909657,
+   "steer_macro_f1": 0.337365739786122,
+   "forward_acc": 0.9713395638629283,
+   "exact_match": 0.3763239875389408
+  },
+  "track_human": {
+   "n": 2152,
+   "auroc_forward": 0.5114660760954417,
+   "auroc_left": 0.6245967459148608,
+   "auroc_right": 0.821703057161092,
+   "steer_acc": 0.3006505576208178,
+   "steer_macro_f1": 0.2533940943867489,
+   "forward_acc": 0.8503717472118959,
+   "exact_match": 0.258364312267658
+  }
+ }
+}
